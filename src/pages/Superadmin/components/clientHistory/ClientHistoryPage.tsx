@@ -1,8 +1,13 @@
+import ClientHistoryMarkPaidDialog from "./ClientHistoryMarkPaidDialog";
+import ClientHistoryProducts, { ProductLine, emptyProductLine, validProductLines } from "./ClientHistoryProducts";
+import ClientHistoryProductDetails, { productLabel } from "./ClientHistoryProductDetails";
+import FiscalProducts from "./FiscalProducts";
 import {
   useCallback,
   useEffect,
   useMemo,
   useState,
+  useRef,
 } from "react";
 
 import {
@@ -80,7 +85,6 @@ import {
   getSuperAdminPaymentMethods,
   getSuperAdminUsers,
   searchSuperAdminClientHistoryClients,
-  searchSuperAdminClientHistoryProducts,
   updateSuperAdminPaymentMethod,
   updateSuperAdminPaymentMethodStatus,
   uploadSuperAdminClientHistoryInvoicePdf,
@@ -90,7 +94,6 @@ import {
   viewSuperAdminClientHistoryXml,
   type ClientHistoryClientSearchItem,
   type ClientHistoryMonthlySummary,
-  type ClientHistoryProductSearchItem,
   type ClientHistoryRecord,
   type ClientHistoryStatus,
   type SuperAdminPaymentMethod,
@@ -119,11 +122,8 @@ type UserOption =
 
 type HistoryFormState = {
   clienteId: string;
-  productoId: string;
   metodoPagoId: string;
   concepto: string;
-  cantidad: string;
-  precioUnitario: string;
   status: ClientHistoryStatus | "";
   fechaOperacion: string;
   folio: string;
@@ -809,11 +809,8 @@ function formatXmlForDisplay(
 function emptyHistoryForm(): HistoryFormState {
   return {
     clienteId: "",
-    productoId: "",
     metodoPagoId: "",
     concepto: "",
-    cantidad: "",
-    precioUnitario: "",
     status: "",
     fechaOperacion:
       currentLocalDateTime(),
@@ -1021,21 +1018,6 @@ export default function ClientHistoryPage({
   const [users, setUsers] =
     useState<UserOption[]>([]);
 
-  const [productSearchInput, setProductSearchInput] =
-    useState("");
-
-  const [productOptions, setProductOptions] =
-    useState<ClientHistoryProductSearchItem[]>([]);
-
-  const [productSearchLoading, setProductSearchLoading] =
-    useState(false);
-
-  const [productAutocompleteOpen, setProductAutocompleteOpen] =
-    useState(false);
-
-  const [selectedProduct, setSelectedProduct] =
-    useState<ClientHistoryProductSearchItem | null>(null);
-
   const [
     paymentMethods,
     setPaymentMethods,
@@ -1043,6 +1025,8 @@ export default function ClientHistoryPage({
     [],
   );
 
+  const [productLines, setProductLines] = useState<ProductLine[]>(() => [emptyProductLine()]);
+  const savingRef = useRef(false);
   const [createOpen, setCreateOpen] =
     useState(false);
 
@@ -1074,6 +1058,9 @@ export default function ClientHistoryPage({
     useState<HistoryFormState>(
       emptyHistoryForm(),
     );
+
+  const [paymentRecord, setPaymentRecord] = useState<ClientHistoryRecord | null>(null);
+  const [paymentSuccess, setPaymentSuccess] = useState<string | null>(null);
 
   const [detail, setDetail] =
     useState<ClientHistoryRecord | null>(
@@ -1405,76 +1392,6 @@ export default function ClientHistoryPage({
     selectedClient,
   ]);
 
-  useEffect(() => {
-    if (!createOpen) {
-      return;
-    }
-
-    const term =
-      productSearchInput.trim();
-
-    if (
-      selectedProduct &&
-      term === selectedProduct.name
-    ) {
-      return;
-    }
-
-    if (term.length < 3) {
-      setProductOptions([]);
-      setProductSearchLoading(false);
-      return;
-    }
-
-    let active = true;
-
-    const timer = window.setTimeout(
-      async () => {
-        try {
-          setProductSearchLoading(true);
-
-          const response =
-            await searchSuperAdminClientHistoryProducts(
-              term,
-            );
-
-          if (!active) {
-            return;
-          }
-
-          setProductOptions(
-            response.data ?? [],
-          );
-        } catch (searchError) {
-          if (!active) {
-            return;
-          }
-
-          setProductOptions([]);
-          setCreateError(
-            errorMessage(
-              searchError,
-              "No fue posible buscar productos.",
-            ),
-          );
-        } finally {
-          if (active) {
-            setProductSearchLoading(false);
-          }
-        }
-      },
-      450,
-    );
-
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [
-    createOpen,
-    productSearchInput,
-    selectedProduct,
-  ]);
 
   useEffect(() => {
     return () => {
@@ -1497,18 +1414,13 @@ export default function ClientHistoryPage({
   }, [fiscalDocument?.pdfUrl]);
 
   function openCreateDialog() {
+    setProductLines([emptyProductLine()]);
     setCreateError(null);
     setSelectedClient(null);
     setClientSearchInput("");
     setClientOptions([]);
     setClientSearchLoading(false);
     setClientAutocompleteOpen(false);
-
-    setSelectedProduct(null);
-    setProductSearchInput("");
-    setProductOptions([]);
-    setProductSearchLoading(false);
-    setProductAutocompleteOpen(false);
 
     const next =
       emptyHistoryForm();
@@ -1517,36 +1429,12 @@ export default function ClientHistoryPage({
     setCreateOpen(true);
   }
 
-  function handleProductChange(
-    product:
-      | ClientHistoryProductSearchItem
-      | null,
-  ) {
-    setSelectedProduct(product);
-
-    setProductSearchInput(
-      product?.name ?? "",
-    );
-
-    setForm((current) => ({
-      ...current,
-      productoId: product
-        ? String(product.id)
-        : "",
-      precioUnitario: product
-        ? String(
-            asNumber(product.precio),
-          )
-        : "",
-    }));
-  }
-
   async function handleCreate() {
+    if (savingRef.current) return;
     setCreateError(null);
 
     if (
       !form.clienteId ||
-      !form.productoId ||
       !form.metodoPagoId ||
       !form.status
     ) {
@@ -1557,16 +1445,11 @@ export default function ClientHistoryPage({
       return;
     }
 
-    if (
-      asNumber(form.cantidad) <= 0
-    ) {
-      setCreateError(
-        "La cantidad debe ser mayor que cero.",
-      );
-
+    if (!validProductLines(productLines)) {
+      setCreateError("Completa los productos: cantidad mayor que cero y precio no negativo con hasta dos decimales.");
       return;
     }
-
+    savingRef.current = true;
     setCreateSaving(true);
 
     try {
@@ -1574,23 +1457,15 @@ export default function ClientHistoryPage({
         cliente_id: Number(
           form.clienteId,
         ),
-        producto_id: Number(
-          form.productoId,
-        ),
+        productos: productLines.map((line) => ({
+          producto_id: line.product!.id, cantidad: Number(line.quantity),
+          precio_unitario: Number(line.price), concepto: line.concept.trim() || null,
+        })),
         metodo_pago_id: Number(
           form.metodoPagoId,
         ),
         concepto:
           form.concepto || null,
-        cantidad: Number(
-          form.cantidad,
-        ),
-        precio_unitario:
-          form.precioUnitario === ""
-            ? null
-            : Number(
-                form.precioUnitario,
-              ),
         status:
           form.status as ClientHistoryStatus,
         fecha_operacion:
@@ -1616,6 +1491,7 @@ export default function ClientHistoryPage({
         ),
       );
     } finally {
+      savingRef.current = false;
       setCreateSaving(false);
     }
   }
@@ -1804,6 +1680,14 @@ export default function ClientHistoryPage({
     setError(
       "La factura está registrada, pero no tiene documentos disponibles.",
     );
+  }
+
+  function renderMarkPaidAction(record: ClientHistoryRecord) {
+    if (record.status !== "pendiente") return null;
+    const validAmount = Number.isFinite(Number(record.importe)) && Number(record.importe) > 0;
+    return <Tooltip title={validAmount ? "Marcar como pagado" : "El importe debe ser mayor que cero"} arrow>
+      <span><IconButton size="small" aria-label="Marcar como pagado" disabled={!validAmount} onClick={() => { setPaymentSuccess(null); setPaymentRecord(record); }} sx={desktopActionIconSx("success")}><PaymentsRoundedIcon fontSize="small" /></IconButton></span>
+    </Tooltip>;
   }
 
   function renderInvoiceActions(
@@ -2505,6 +2389,8 @@ export default function ClientHistoryPage({
     if (
       !invoiceRecord ||
       !invoicePreview?.can_invoice ||
+      (invoiceRecord.detalles?.length ?? 0) > 1 ||
+      (invoicePreview.data.productos?.length ?? invoicePreview.data.conceptos?.length ?? 0) > 1 ||
       previewTimbradoConfirmado(
         invoicePreview,
       ) ||
@@ -2629,9 +2515,6 @@ export default function ClientHistoryPage({
     }
   }
 
-  const estimatedTotal =
-    asNumber(form.cantidad) *
-    asNumber(form.precioUnitario);
 
   return (
     <Box sx={{ width: "100%" }}>
@@ -2737,6 +2620,7 @@ export default function ClientHistoryPage({
           </Stack>
         </Stack>
 
+        {paymentSuccess && <Alert severity="success" onClose={() => setPaymentSuccess(null)}>{paymentSuccess}</Alert>}
         {error ? (
           <Alert
             severity="error"
@@ -3342,7 +3226,7 @@ export default function ClientHistoryPage({
                         fontWeight={900}
                         sx={{ mb: 0.35 }}
                       >
-                        {record.producto_nombre}
+                        {productLabel(record)}
                       </Typography>
 
                       <Typography
@@ -3377,7 +3261,7 @@ export default function ClientHistoryPage({
                         fontWeight: 900,
                       })}
                     >
-                      {asNumber(record.cantidad)}
+                      {asNumber(record.cantidad_total_productos ?? record.cantidad)}
                     </Box>
 
                     <Stack spacing={0.55}>
@@ -3491,6 +3375,7 @@ export default function ClientHistoryPage({
                         </span>
                       </Tooltip>
 
+                      {renderMarkPaidAction(record)}
                       {renderInvoiceActions(record)}
                     </Stack>
                   </Box>
@@ -3528,7 +3413,7 @@ export default function ClientHistoryPage({
                             fontWeight={900}
                             noWrap
                           >
-                            {record.producto_nombre}
+                            {productLabel(record)}
                           </Typography>
 
                           <Typography
@@ -3609,7 +3494,7 @@ export default function ClientHistoryPage({
                             fontWeight={800}
                           >
                             {asNumber(
-                              record.cantidad,
+                              record.cantidad_total_productos ?? record.cantidad,
                             )}
                           </Typography>
                         </Grid>
@@ -3702,7 +3587,8 @@ export default function ClientHistoryPage({
                           </IconButton>
                         </Tooltip>
 
-                        {renderInvoiceActions(record)}
+                        {renderMarkPaidAction(record)}
+                      {renderInvoiceActions(record)}
                       </Stack>
                     </Stack>
                   </CardContent>
@@ -3934,9 +3820,6 @@ export default function ClientHistoryPage({
               setClientAutocompleteOpen(
                 false,
               );
-              setProductAutocompleteOpen(
-                false,
-              );
             }
           }}
           sx={(theme) => ({
@@ -4035,8 +3918,8 @@ export default function ClientHistoryPage({
                   sm: 2.25,
                 },
                 borderRadius: {
-                  xs: 2.25,
-                  sm: 3,
+                  xs: "14px",
+                  sm: "18px",
                 },
                 border: 0,
                 bgcolor:
@@ -4072,13 +3955,14 @@ export default function ClientHistoryPage({
                         : theme.palette.text.primary,
                   })}
                 >
-                  Cliente y producto
+                  Cliente y productos
                 </Typography>
               </Stack>
 
               <Grid container spacing={2}>
-                <Grid item xs={12} md={6}>
+                <Grid item xs={12}>
                   <Autocomplete<UserOption, false, false, false>
+                    size="small"
                     disablePortal
                     openOnFocus={false}
                     open={
@@ -4206,146 +4090,9 @@ export default function ClientHistoryPage({
                   />
                 </Grid>
 
-                <Grid item xs={12} md={6}>
-                  <Autocomplete<
-                    ClientHistoryProductSearchItem,
-                    false,
-                    false,
-                    false
-                  >
-                    disablePortal
-                    openOnFocus={false}
-                    open={
-                      productAutocompleteOpen &&
-                      productSearchInput.trim().length >= 3
-                    }
-                    onOpen={() => {
-                      if (
-                        productSearchInput.trim().length >= 3
-                      ) {
-                        setProductAutocompleteOpen(true);
-                      }
-                    }}
-                    onClose={() =>
-                      setProductAutocompleteOpen(false)
-                    }
-                    value={selectedProduct}
-                    options={productOptions}
-                    loading={productSearchLoading}
-                    inputValue={productSearchInput}
-                    filterOptions={(options) =>
-                      options
-                    }
-                    isOptionEqualToValue={(
-                      option,
-                      value,
-                    ) =>
-                      option.id === value.id
-                    }
-                    getOptionLabel={(option) =>
-                      option.name
-                    }
-                    noOptionsText="Sin coincidencias"
-                    onInputChange={(
-                      _event,
-                      value,
-                      reason,
-                    ) => {
-                      if (
-                        reason === "input" ||
-                        reason === "clear"
-                      ) {
-                        setProductSearchInput(
-                          value,
-                        );
-
-                        setProductAutocompleteOpen(
-                          value.trim().length >= 3,
-                        );
-
-                        if (
-                          reason === "clear"
-                        ) {
-                          handleProductChange(
-                            null,
-                          );
-                        }
-                      }
-                    }}
-                    onChange={(
-                      _event,
-                      value,
-                    ) => {
-                      setProductAutocompleteOpen(false);
-                      handleProductChange(
-                        value,
-                      );
-                    }}
-                    renderOption={(
-                      props,
-                      option,
-                    ) => (
-                      <Box
-                        component="li"
-                        {...props}
-                        key={option.id}
-                        sx={{
-                          display: "flex",
-                          flexDirection:
-                            "column",
-                          alignItems:
-                            "flex-start !important",
-                        }}
-                      >
-                        <Typography
-                          variant="body2"
-                          fontWeight={800}
-                        >
-                          {option.name}
-                        </Typography>
-
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                        >
-                          {formatCurrency(
-                            option.precio,
-                          )}
-                        </Typography>
-                      </Box>
-                    )}
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        label="Producto"
-                        placeholder="Escribe 3 letras o más"
-                        helperText="La búsqueda inicia a partir de 3 caracteres y espera antes de consultar."
-                        inputProps={{
-                          ...params.inputProps,
-                          autoComplete:
-                            "new-password",
-                        }}
-                        InputProps={{
-                          ...params.InputProps,
-                          endAdornment: (
-                            <>
-                              {productSearchLoading ? (
-                                <CircularProgress
-                                  size={18}
-                                />
-                              ) : null}
-
-                              {
-                                params
-                                  .InputProps
-                                  .endAdornment
-                              }
-                            </>
-                          ),
-                        }}
-                      />
-                    )}
-                  />
+                <Grid item xs={12}>
+                  <Divider sx={{ mb: 2.5, mt: 0.5 }} />
+                  <ClientHistoryProducts lines={productLines} onChange={setProductLines} disabled={createSaving} />
                 </Grid>
               </Grid>
             </Paper>
@@ -4358,8 +4105,8 @@ export default function ClientHistoryPage({
                   sm: 2.25,
                 },
                 borderRadius: {
-                  xs: 2.25,
-                  sm: 3,
+                  xs: "14px",
+                  sm: "18px",
                 },
                 border: 0,
                 bgcolor:
@@ -4395,7 +4142,7 @@ export default function ClientHistoryPage({
                         : theme.palette.text.primary,
                   })}
                 >
-                  Pago e importe
+                  Condiciones de pago
                 </Typography>
               </Stack>
 
@@ -4476,75 +4223,6 @@ export default function ClientHistoryPage({
                   </FormControl>
                 </Grid>
 
-                <Grid item xs={12} md={4}>
-                  <TextField
-                    fullWidth
-                    type="number"
-                    label="Cantidad"
-                    value={form.cantidad}
-                    autoComplete="new-password"
-                    name="sale_quantity_no_autofill"
-                    inputProps={{
-                      min: 0.01,
-                      step: 0.01,
-                      inputMode: "decimal",
-                      autoComplete:
-                        "new-password",
-                    }}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        cantidad:
-                          event.target.value,
-                      }))
-                    }
-                  />
-                </Grid>
-
-                <Grid item xs={12} md={4}>
-                  <TextField
-                    fullWidth
-                    type="number"
-                    label="Precio unitario"
-                    value={
-                      form.precioUnitario
-                    }
-                    autoComplete="off"
-                    inputProps={{
-                      min: 0,
-                      step: 0.01,
-                      inputMode: "decimal",
-                      autoComplete: "off",
-                    }}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        precioUnitario:
-                          event.target.value,
-                      }))
-                    }
-                    helperText={
-                      selectedProduct
-                        ? `Precio actual: ${formatCurrency(
-                            selectedProduct.precio,
-                          )}`
-                        : "Selecciona un producto."
-                    }
-                  />
-                </Grid>
-
-                <Grid item xs={12} md={4}>
-                  <TextField
-                    fullWidth
-                    label="Importe"
-                    value={formatCurrency(
-                      estimatedTotal,
-                    )}
-                    InputProps={{
-                      readOnly: true,
-                    }}
-                  />
-                </Grid>
               </Grid>
             </Paper>
 
@@ -4556,8 +4234,8 @@ export default function ClientHistoryPage({
                   sm: 2.25,
                 },
                 borderRadius: {
-                  xs: 2.25,
-                  sm: 3,
+                  xs: "14px",
+                  sm: "18px",
                 },
                 border: 0,
                 bgcolor:
@@ -4756,7 +4434,7 @@ export default function ClientHistoryPage({
             onClick={() =>
               void handleCreate()
             }
-            disabled={createSaving}
+            disabled={createSaving || !validProductLines(productLines)}
             startIcon={
               createSaving ? (
                 <CircularProgress
@@ -5234,7 +4912,7 @@ export default function ClientHistoryPage({
                         variant="h6"
                         fontWeight={900}
                       >
-                        {detail.producto_nombre}
+                        {productLabel(detail)}
                       </Typography>
 
                       <Box
@@ -5248,6 +4926,7 @@ export default function ClientHistoryPage({
                         }}
                       />
                     </Stack>
+                    <ClientHistoryProductDetails record={detail} />
 
                     <Typography
                       color="text.secondary"
@@ -5298,16 +4977,14 @@ export default function ClientHistoryPage({
                     label: "Cantidad",
                     value: String(
                       asNumber(
-                        detail.cantidad,
+                        detail.cantidad_total_productos ?? detail.cantidad,
                       ),
                     ),
                   },
                   {
                     label:
                       "Precio unitario",
-                    value: formatCurrency(
-                      detail.precio_unitario,
-                    ),
+                    value: (detail.detalles?.length ?? 0) > 1 ? "Ver desglose por producto" : formatCurrency(detail.detalles?.[0]?.precio_unitario ?? detail.precio_unitario),
                   },
                   {
                     label:
@@ -5426,6 +5103,10 @@ export default function ClientHistoryPage({
 
         <DialogActions
           sx={{
+            flexDirection: { xs: "column", sm: "row" },
+            alignItems: { xs: "stretch", sm: "center" },
+            gap: 1,
+            "& > :not(:first-of-type)": { ml: 0 },
             px: 3,
             py: 2,
             borderTop: "1px solid",
@@ -5476,6 +5157,7 @@ export default function ClientHistoryPage({
             <Box />
           )}
 
+          {detail?.status === "pendiente" && <Button variant="contained" color="success" startIcon={<PaymentsRoundedIcon />} disabled={!Number.isFinite(Number(detail.importe)) || Number(detail.importe) <= 0} onClick={() => { setPaymentSuccess(null); setPaymentRecord(detail); }} sx={{ borderRadius: 2, textTransform: "none", fontWeight: 750 }}>Marcar como pagado</Button>}
           <Button
             variant="outlined"
             onClick={() =>
@@ -5491,6 +5173,17 @@ export default function ClientHistoryPage({
           </Button>
         </DialogActions>
       </Dialog>
+
+      <ClientHistoryMarkPaidDialog record={paymentRecord} onClose={() => setPaymentRecord(null)} onPaid={async (updated, message) => {
+        setDetail(current => current?.id === updated.id ? updated : current);
+        setRecords(current => current.map(record => record.id === updated.id ? updated : record));
+        if (status === "pendiente" && page > 1) {
+          setPage(1);
+        } else {
+          await loadHistory();
+        }
+        setPaymentSuccess(message || "El movimiento se marcó como pagado correctamente.");
+      }} />
 
       <Dialog
         open={Boolean(pdfPreview)}
@@ -6264,6 +5957,7 @@ export default function ClientHistoryPage({
 
               {invoicePreview ? (
                 <>
+                  <FiscalProducts preview={invoicePreview} multiproduct={(invoiceRecord?.detalles?.length ?? 0) > 1} />
                   <Alert
                     severity={
                       previewTimbradoConfirmado(
@@ -6469,7 +6163,7 @@ export default function ClientHistoryPage({
                         </Typography>
 
                         <Typography fontWeight={800}>
-                          {invoicePreview.data.producto.nombre ||
+                          {invoicePreview.data.producto?.nombre ||
                             "—"}
                         </Typography>
                       </Grid>
@@ -6484,8 +6178,7 @@ export default function ClientHistoryPage({
 
                         <Typography fontWeight={800}>
                           {formatFiscalAmount(
-                            invoicePreview.data.producto
-                              .cantidad,
+                            invoicePreview.data.producto?.cantidad,
                           )}
                         </Typography>
                       </Grid>
@@ -6499,8 +6192,7 @@ export default function ClientHistoryPage({
                         </Typography>
 
                         <Typography fontWeight={800}>
-                          {invoicePreview.data.producto
-                            .clave_producto || "—"}
+                          {invoicePreview.data.producto?.clave_producto || "—"}
                         </Typography>
                       </Grid>
 
@@ -6513,8 +6205,7 @@ export default function ClientHistoryPage({
                         </Typography>
 
                         <Typography fontWeight={800}>
-                          {invoicePreview.data.producto
-                            .clave_unidad || "—"}
+                          {invoicePreview.data.producto?.clave_unidad || "—"}
                         </Typography>
                       </Grid>
 
@@ -6559,8 +6250,7 @@ export default function ClientHistoryPage({
 
                         <Typography fontWeight={900}>
                           {formatFiscalCurrency(
-                            invoicePreview.data.producto
-                              .precio_unitario_con_iva,
+                            invoicePreview.data.producto?.precio_unitario_con_iva,
                           )}
                         </Typography>
                       </Stack>
@@ -6576,8 +6266,7 @@ export default function ClientHistoryPage({
 
                         <Typography fontWeight={900}>
                           {formatFiscalCurrency(
-                            invoicePreview.data.producto
-                              .precio_unitario_sin_iva,
+                            invoicePreview.data.producto?.precio_unitario_sin_iva,
                           )}
                         </Typography>
                       </Stack>
@@ -6961,6 +6650,8 @@ export default function ClientHistoryPage({
               }
               disabled={
                 invoiceSubmitting ||
+                (invoiceRecord?.detalles?.length ?? 0) > 1 ||
+                (invoicePreview.data.productos?.length ?? invoicePreview.data.conceptos?.length ?? 0) > 1 ||
                 !invoicePreview.can_invoice
               }
               onClick={() =>

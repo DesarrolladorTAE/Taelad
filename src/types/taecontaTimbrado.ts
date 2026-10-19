@@ -323,6 +323,9 @@ export interface TaecontaFacturaPreviewCliente {
 }
 
 export interface TaecontaFacturaPreviewProducto {
+  subtotal?: string | number;
+  iva?: string | number;
+  total?: string | number;
   id: number | null;
   nombre: string | null;
   descripcion: string | null;
@@ -429,7 +432,9 @@ export interface TaecontaFacturaPreviewResponse {
     facturacion: TaecontaFacturaVigencia;
 
     cliente: TaecontaFacturaPreviewCliente;
-    producto: TaecontaFacturaPreviewProducto;
+    producto?: TaecontaFacturaPreviewProducto;
+    productos?: TaecontaFacturaPreviewProducto[];
+    conceptos?: TaecontaFacturaPreviewProducto[];
     totales: TaecontaFacturaPreviewTotales;
 
     opciones_sugeridas:

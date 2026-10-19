@@ -1838,7 +1838,19 @@ export type ClientHistoryFactura = {
   documentos_disponibles: boolean;
 };
 
+export type ClientHistoryDetalle = {
+  id: number;
+  producto_id: number | null;
+  producto_nombre: string;
+  concepto: string | null;
+  cantidad: number | string;
+  precio_unitario: number | string;
+  importe: number | string;
+  orden: number;
+};
 export type ClientHistoryRecord = {
+  detalles?: ClientHistoryDetalle[];
+  cantidad_total_productos?: number | string;
   id: number;
   cliente_id: number;
   producto_id: number | null;
@@ -1962,11 +1974,14 @@ export type GetClientHistoryResponse = {
 
 export type CreateClientHistoryPayload = {
   cliente_id: number;
-  producto_id: number;
+  productos: {
+    producto_id: number;
+    cantidad: number;
+    precio_unitario: number;
+    concepto: string | null;
+  }[];
   metodo_pago_id: number;
   concepto?: string | null;
-  cantidad: number;
-  precio_unitario?: number | null;
   status: ClientHistoryStatus;
   fecha_operacion: string;
   folio?: string | null;
@@ -2106,10 +2121,25 @@ export async function createSuperAdminClientHistory(
       folio: data.folio?.trim() || null,
       uuid_fiscal: data.uuid_fiscal?.trim() || null,
       observaciones: data.observaciones?.trim() || null,
-      precio_unitario: data.precio_unitario ?? undefined,
+      productos: data.productos.map((producto) => ({
+        ...producto,
+        concepto: producto.concepto?.trim() || null,
+      })),
     },
   );
 
+  return response.data;
+}
+
+/** Confirma el pago de un movimiento pendiente mediante la ruta de Laravel. */
+export async function markSuperAdminClientHistoryPaid(
+  id: number,
+  fechaPago?: string,
+): Promise<ClientHistoryRecordResponse> {
+  const response = await axiosClient.patch<ClientHistoryRecordResponse>(
+    "/superadmin/historial-clientes/" + id + "/marcar-pagado",
+    fechaPago ? { fecha_pago: fechaPago } : {},
+  );
   return response.data;
 }
 

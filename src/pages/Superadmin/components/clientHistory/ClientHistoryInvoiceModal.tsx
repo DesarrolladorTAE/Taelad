@@ -1,3 +1,5 @@
+import { getSuperAdminClientHistoryById } from "../../../../services/superadminService";
+import FiscalProducts from "./FiscalProducts";
 import RequestQuoteRoundedIcon from "@mui/icons-material/RequestQuoteRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import {
@@ -151,6 +153,7 @@ export default function ClientHistoryInvoiceModal({
   const [formulario, setFormulario] =
     useState<FormularioFiscal>(FORMULARIO_INICIAL);
 
+  const [multiproduct, setMultiproduct] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [timbrando, setTimbrando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -170,6 +173,8 @@ export default function ClientHistoryInvoiceModal({
           historialClienteId
         );
 
+      const record = await getSuperAdminClientHistoryById(historialClienteId);
+      setMultiproduct((record.data.detalles?.length ?? 0) > 1);
       setPreview(response);
 
       setFormulario({
@@ -205,6 +210,8 @@ export default function ClientHistoryInvoiceModal({
 
   const puedeTimbrar =
     Boolean(preview?.can_invoice) &&
+    !multiproduct &&
+    (preview?.data.productos?.length ?? preview?.data.conceptos?.length ?? 0) <= 1 &&
     !timbradoBloqueante &&
     !cargando &&
     !timbrando;
@@ -328,6 +335,7 @@ export default function ClientHistoryInvoiceModal({
             {mensaje ? <Alert severity="success">{mensaje}</Alert> : null}
             {error ? <Alert severity="error">{error}</Alert> : null}
 
+            <FiscalProducts preview={preview} multiproduct={multiproduct} />
             {preview.can_invoice ? (
               <Alert severity="success">{preview.message}</Alert>
             ) : (
