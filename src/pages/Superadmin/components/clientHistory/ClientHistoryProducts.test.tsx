@@ -1,12 +1,13 @@
+import { canModifyMovement } from "./clientHistoryMutations";
 import { useState } from "react";
 import ClientHistoryMarkPaidDialog from "./ClientHistoryMarkPaidDialog";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import ClientHistoryProductDetails, { productLabel } from "./ClientHistoryProductDetails";
 import ClientHistoryProducts, { ProductLine, emptyProductLine, productLinesTotal, validProductLines } from "./ClientHistoryProducts";
-import { ClientHistoryRecord, createSuperAdminClientHistory } from "../../../../services/superadminService";
+import { ClientHistoryRecord, createSuperAdminClientHistory, updateSuperAdminClientHistory, deleteSuperAdminClientHistory, getSuperAdminClientHistoryById } from "../../../../services/superadminService";
 import axiosClient from "../../../../services/axiosClient";
 jest.mock("axios", () => ({ __esModule: true, default: { isAxiosError: jest.fn() } }));
-jest.mock("../../../../services/axiosClient", () => ({ __esModule: true, default: { post: jest.fn(), patch: jest.fn() } }));
+jest.mock("../../../../services/axiosClient", () => ({ __esModule: true, default: { post: jest.fn(), patch: jest.fn(), put: jest.fn(), delete: jest.fn(), get: jest.fn() } }));
 const product = { id: 10, name: "Servicio", precio: 500, descripcion: null, categoria_id: null, url_imagen: null };
 const line = () => ({ ...emptyProductLine(), product, price: "500", quantity: "1" });
 it("valida productos completos y rechaza cantidades y precios invalidos", () => {
@@ -98,4 +99,35 @@ it("bloquea confirmar movimientos pagados o con importe cero", () => {
   rerender(<ClientHistoryMarkPaidDialog record={{ ...pendingRecord, importe: "0" }} onClose={jest.fn()} onPaid={jest.fn()} />);
   expect(screen.getByRole("button", { name: /marcar como pagado/i })).toBeDisabled();
   expect(axiosClient.patch).not.toHaveBeenCalled();
+});
+
+it("bloquea movimientos con estados o referencias fiscales incompatibles", () => {
+  const record = { status: "pendiente" } as ClientHistoryRecord;
+  expect(canModifyMovement(record)).toBe(true);
+  expect(canModifyMovement({ ...record, status: "pagado" })).toBe(true);
+  for (const status of ["cancelado", "vencido", "reembolsado"] as const) expect(canModifyMovement({ ...record, status })).toBe(false);
+  for (const fiscal of [{ facturacion_status: "facturado" }, { factura: { estatus: "timbrada" } }, { uuid_fiscal: "UUID" }, { factura_pdf_disponible: true }, { xml_disponible: true }, { documentos_manuales_disponibles: true }, { documentos_fiscales_disponibles: true }]) expect(canModifyMovement({ ...record, ...fiscal } as ClientHistoryRecord)).toBe(false);
+});
+it("actualiza por PUT conservando IDs de detalle y elimina por DELETE", async () => {
+  const payload = { cliente_id: 15, metodo_pago_id: 2, status: "pendiente" as const, fecha_operacion: "2026-10-20", productos: [{ id: 350, producto_id: 25, cantidad: 3, precio_unitario: 200, concepto: "Existente cambiado" }, { producto_id: 10, cantidad: 2, precio_unitario: 150, concepto: null }] };
+  (axiosClient.put as jest.Mock).mockResolvedValue({ data: { message: "Actualizado", data: {} } });
+  (axiosClient.delete as jest.Mock).mockResolvedValue({ data: { message: "Eliminado" } });
+  await updateSuperAdminClientHistory(7, payload);
+  expect(axiosClient.put).toHaveBeenCalledWith("/superadmin/client-history/client-history/historial-clientes/7", payload);
+  await deleteSuperAdminClientHistory(7);
+  expect(axiosClient.delete).toHaveBeenCalledWith("/superadmin/client-history/client-history/historial-clientes/7");
+});
+
+it("permite editar intentos de timbrado pendientes o fallidos sin CFDI", () => {
+  for (const estatus of ["pendiente", "error"]) {
+    const record = { status: "pagado", factura: { estatus, uuid: null, timbrado_at: null, documentos_disponibles: false } } as ClientHistoryRecord;
+    expect(canModifyMovement(record)).toBe(true);
+    expect(canModifyMovement({ ...record, factura: { ...record.factura!, uuid: "UUID" } })).toBe(false);
+  }
+});
+
+it("consulta el detalle en el grupo anidado sin duplicar api de Axios", async () => {
+  (axiosClient.get as jest.Mock).mockResolvedValue({ data: { data: { id: 44 } } });
+  await getSuperAdminClientHistoryById(44);
+  expect(axiosClient.get).toHaveBeenCalledWith("/superadmin/client-history/client-history/44");
 });

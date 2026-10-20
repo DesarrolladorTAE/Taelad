@@ -1,3 +1,4 @@
+import { canModifyMovement } from "./clientHistoryMutations";
 import ClientHistoryMarkPaidDialog from "./ClientHistoryMarkPaidDialog";
 import ClientHistoryProducts, { ProductLine, emptyProductLine, validProductLines } from "./ClientHistoryProducts";
 import ClientHistoryProductDetails, { productLabel } from "./ClientHistoryProductDetails";
@@ -78,6 +79,9 @@ import VisibilityRoundedIcon from "@mui/icons-material/VisibilityRounded";
 
 import {
   createSuperAdminClientHistory,
+  updateSuperAdminClientHistory,
+  deleteSuperAdminClientHistory,
+  getSuperAdminClientHistoryById,
   createSuperAdminPaymentMethod,
   deleteSuperAdminPaymentMethod,
   downloadSuperAdminClientHistoryPdf,
@@ -1027,6 +1031,14 @@ export default function ClientHistoryPage({
 
   const [productLines, setProductLines] = useState<ProductLine[]>(() => [emptyProductLine()]);
   const savingRef = useRef(false);
+  const [editingRecord, setEditingRecord] = useState<ClientHistoryRecord | null>(null);
+  const editLoadingRef = useRef(false);
+  const [editLoading, setEditLoading] = useState(false);
+  const [deleteRecord, setDeleteRecord] = useState<ClientHistoryRecord | null>(null);
+  const [deleteSaving, setDeleteSaving] = useState(false);
+  const deletingRef = useRef(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [createOpen, setCreateOpen] =
     useState(false);
 
@@ -1414,6 +1426,8 @@ export default function ClientHistoryPage({
   }, [fiscalDocument?.pdfUrl]);
 
   function openCreateDialog() {
+    setEditingRecord(null);
+    setFormErrors({});
     setProductLines([emptyProductLine()]);
     setCreateError(null);
     setSelectedClient(null);
@@ -1429,8 +1443,51 @@ export default function ClientHistoryPage({
     setCreateOpen(true);
   }
 
+  async function openEditDialog(record: ClientHistoryRecord) {
+    if (editLoadingRef.current || !canModifyMovement(record)) return;
+    editLoadingRef.current = true; setEditLoading(true);
+    try {
+      const { data: current } = await getSuperAdminClientHistoryById(record.id);
+      if (!canModifyMovement(current)) { setError("El movimiento ya no permite edici?n por su estado o referencias fiscales."); return; }
+      setEditingRecord(current); setCreateError(null); setFormErrors({});
+      const client = { ...current.cliente, id: current.cliente_id, phone: null };
+      setSelectedClient(client); setClientOptions([client]); setClientSearchInput(fullName(client));
+      setForm({ clienteId: String(current.cliente_id), metodoPagoId: String(current.metodo_pago_id), concepto: current.concepto ?? "", status: current.status,
+        fechaOperacion: current.fecha_operacion.replace(" ", "T").slice(0, 16), folio: current.folio ?? "", observaciones: current.observaciones ?? "", uuidFiscal: "" });
+      const details = current.detalles?.length ? current.detalles : [{ id: undefined, producto_id: current.producto_id, producto_nombre: current.producto_nombre, concepto: null, cantidad: current.cantidad, precio_unitario: current.precio_unitario }];
+      setProductLines(details.map(item => ({ ...emptyProductLine(), detailId: item.id, product: item.producto_id ? { id: item.producto_id, name: item.producto_nombre, precio: item.precio_unitario, descripcion: null, categoria_id: null, url_imagen: null } : null, concept: item.concepto ?? "", quantity: String(item.cantidad), price: Number(item.precio_unitario).toFixed(2) })));
+      setCreateOpen(true);
+    } catch (err) { setError(errorMessage(err, "No fue posible cargar el movimiento.")); }
+    finally { editLoadingRef.current = false; setEditLoading(false); }
+  }
+  async function handleDelete() {
+    if (!deleteRecord || deletingRef.current) return;
+    deletingRef.current = true; setDeleteSaving(true); setDeleteError(null);
+    try {
+      const response = await deleteSuperAdminClientHistory(deleteRecord.id);
+      setDeleteRecord(null); setPaymentSuccess(response.message);
+      if (detail?.id === deleteRecord.id) setDetail(null);
+      if (records.length === 1 && page > 1) setPage(page - 1); else await loadHistory();
+    } catch (err) { setDeleteError(errorMessage(err, "No fue posible eliminar el movimiento.")); }
+    finally { deletingRef.current = false; setDeleteSaving(false); }
+  }
+  function renderMutationActions(record: ClientHistoryRecord) {
+    const allowed = canModifyMovement(record);
+    const reason = "Solo movimientos pendientes o pagados sin referencias fiscales";
+    return <>
+      <Tooltip title={allowed ? "Editar movimiento" : reason}><span><IconButton size="small" aria-label="Editar movimiento" disabled={!allowed || editLoading} onClick={() => void openEditDialog(record)} sx={desktopActionIconSx("primary")}><EditRoundedIcon fontSize="small" /></IconButton></span></Tooltip>
+      <Tooltip title={allowed ? "Eliminar movimiento" : reason}><span><IconButton size="small" aria-label="Eliminar movimiento" disabled={!allowed} onClick={() => { setDeleteError(null); setDeleteRecord(record); }} sx={desktopActionIconSx("error")}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton></span></Tooltip>
+    </>;
+  }
   async function handleCreate() {
     if (savingRef.current) return;
+    const errors: Record<string, string> = {};
+    if (!form.clienteId) errors.cliente_id = "Selecciona un cliente.";
+    if (!form.metodoPagoId) errors.metodo_pago_id = "Selecciona un m?todo de pago.";
+    if (!form.fechaOperacion || !Number.isFinite(Date.parse(form.fechaOperacion))) errors.fecha_operacion = "Ingresa una fecha v?lida.";
+    if (!form.status || (editingRecord && !["pendiente", "pagado"].includes(form.status))) errors.status = "Selecciona un estado permitido.";
+    setFormErrors(errors);
+    if (Object.keys(errors).length) return;
     setCreateError(null);
 
     if (
@@ -1453,11 +1510,12 @@ export default function ClientHistoryPage({
     setCreateSaving(true);
 
     try {
-      await createSuperAdminClientHistory({
+      const payload = {
         cliente_id: Number(
           form.clienteId,
         ),
         productos: productLines.map((line) => ({
+          ...(editingRecord && line.detailId !== undefined ? { id: line.detailId } : {}),
           producto_id: line.product!.id, cantidad: Number(line.quantity),
           precio_unitario: Number(line.price), concepto: line.concept.trim() || null,
         })),
@@ -1477,13 +1535,18 @@ export default function ClientHistoryPage({
           form.uuidFiscal || null,
         observaciones:
           form.observaciones || null,
-      });
-
+      };
+      const { uuid_fiscal, ...updatePayload } = payload;
+      const response = editingRecord ? await updateSuperAdminClientHistory(editingRecord.id, updatePayload) : await createSuperAdminClientHistory(payload);
+      if (editingRecord && detail?.id === editingRecord.id) setDetail(response.data);
+      setPaymentSuccess(response.message);
       setCreateOpen(false);
-      setPage(1);
+      if (!editingRecord) setPage(1);
 
       await loadHistory();
     } catch (createHistoryError) {
+      const errors = (createHistoryError as { response?: { data?: { errors?: Record<string, string[]> } } }).response?.data?.errors;
+      if (errors) setFormErrors(Object.fromEntries(Object.entries(errors).map(([key, values]) => [key, values.join(" ")])));
       setCreateError(
         errorMessage(
           createHistoryError,
@@ -3375,6 +3438,7 @@ export default function ClientHistoryPage({
                         </span>
                       </Tooltip>
 
+                      {renderMutationActions(record)}
                       {renderMarkPaidAction(record)}
                       {renderInvoiceActions(record)}
                     </Stack>
@@ -3587,7 +3651,8 @@ export default function ClientHistoryPage({
                           </IconButton>
                         </Tooltip>
 
-                        {renderMarkPaidAction(record)}
+                        {renderMutationActions(record)}
+                      {renderMarkPaidAction(record)}
                       {renderInvoiceActions(record)}
                       </Stack>
                     </Stack>
@@ -3734,7 +3799,7 @@ export default function ClientHistoryPage({
                       : theme.palette.text.primary,
                 })}
               >
-                Nuevo movimiento
+                {editingRecord ? "Editar movimiento" : "Nuevo movimiento"}
               </Typography>
 
               <Typography
@@ -3904,6 +3969,8 @@ export default function ClientHistoryPage({
               sm: 2.5,
             }}
           >
+            <Box component="fieldset" disabled={createSaving} sx={{ border: 0, p: 0, m: 0, minWidth: 0, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2.5 } }}>
+            {Object.keys(formErrors).length > 0 && <Alert severity="error" sx={{ mb: 2 }}>{Object.entries(formErrors).map(([key, message]) => <Typography key={key} variant="body2">{key}: {message}</Typography>)}</Alert>}
             {createError ? (
               <Alert severity="error">
                 {createError}
@@ -4063,9 +4130,9 @@ export default function ClientHistoryPage({
                     renderInput={(params) => (
                       <TextField
                         {...params}
-                        label="Cliente"
+                        error={Boolean(formErrors.cliente_id)}  label="Cliente"
                         placeholder="Escribe 3 letras o más"
-                        helperText="La búsqueda inicia a partir de 3 caracteres y espera antes de consultar."
+                        helperText={formErrors.cliente_id || "La búsqueda inicia a partir de 3 caracteres y espera antes de consultar."}
                         inputProps={{
                           ...params.inputProps,
                           autoComplete:
@@ -4092,7 +4159,7 @@ export default function ClientHistoryPage({
 
                 <Grid item xs={12}>
                   <Divider sx={{ mb: 2.5, mt: 0.5 }} />
-                  <ClientHistoryProducts lines={productLines} onChange={setProductLines} disabled={createSaving} />
+                  <ClientHistoryProducts errors={formErrors} lines={productLines} onChange={setProductLines} disabled={createSaving} />
                 </Grid>
               </Grid>
             </Paper>
@@ -4154,6 +4221,7 @@ export default function ClientHistoryPage({
                     </InputLabel>
 
                     <Select
+                      error={Boolean(formErrors.metodo_pago_id)}
                       value={form.metodoPagoId}
                       label="Método de pago"
                       inputProps={{
@@ -4170,7 +4238,7 @@ export default function ClientHistoryPage({
                         }))
                       }
                     >
-                      {activePaymentMethods.map(
+                      {paymentMethods.filter(method => method.activo || (editingRecord && method.id === editingRecord.metodo_pago_id)).map(
                         (method) => (
                           <MenuItem
                             value={String(
@@ -4193,6 +4261,7 @@ export default function ClientHistoryPage({
                     </InputLabel>
 
                     <Select
+                      error={Boolean(formErrors.status)}
                       value={form.status}
                       label="Estatus"
                       inputProps={{
@@ -4209,7 +4278,7 @@ export default function ClientHistoryPage({
                         }))
                       }
                     >
-                      {STATUS_OPTIONS.map(
+                      {STATUS_OPTIONS.filter(option => !editingRecord || ["pendiente", "pagado"].includes(option.value)).map(
                         (option) => (
                           <MenuItem
                             value={option.value}
@@ -4281,6 +4350,8 @@ export default function ClientHistoryPage({
                     fullWidth
                     type="datetime-local"
                     label="Fecha de operación"
+                    error={Boolean(formErrors.fecha_operacion)}
+                    helperText={formErrors.fecha_operacion}
                     value={
                       form.fechaOperacion
                     }
@@ -4333,6 +4404,7 @@ export default function ClientHistoryPage({
                   <TextField
                     fullWidth
                     label="UUID fiscal (opcional)"
+                    disabled={Boolean(editingRecord)}
                     value={form.uuidFiscal}
                     autoComplete="off"
                     onChange={(event) =>
@@ -4366,6 +4438,7 @@ export default function ClientHistoryPage({
                 </Grid>
               </Grid>
             </Paper>
+            </Box>
           </Stack>
         </DialogContent>
 
@@ -4466,7 +4539,7 @@ export default function ClientHistoryPage({
               },
             })}
           >
-            Guardar movimiento
+            {editingRecord ? "Guardar cambios" : "Guardar movimiento"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -5174,6 +5247,20 @@ export default function ClientHistoryPage({
         </DialogActions>
       </Dialog>
 
+      <Dialog open={Boolean(deleteRecord)} onClose={() => { if (!deleteSaving) setDeleteRecord(null); }} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ textAlign: "center", pt: 3 }}>
+          <Box sx={{ mx: "auto", mb: 2, width: 64, height: 64, borderRadius: "50%", bgcolor: theme => alpha(theme.palette.error.main, 0.12), color: "error.main", display: "grid", placeItems: "center" }}><DeleteOutlineRoundedIcon sx={{ fontSize: 36 }} /></Box>
+          ¿Estás seguro de eliminar este movimiento?
+        </DialogTitle>
+        <DialogContent><Stack spacing={2}>
+          {deleteError && <Alert severity="error">{deleteError}</Alert>}
+          <Typography>Cliente: {deleteRecord ? fullName(deleteRecord.cliente) : ""}</Typography>
+          <Typography>Movimiento: {deleteRecord?.folio || deleteRecord?.id}</Typography>
+          <Typography>Importe total: {formatCurrency(deleteRecord?.importe ?? 0)}</Typography>
+          <Alert severity="warning">Esta acción es permanente y no se puede deshacer.</Alert>
+        </Stack></DialogContent>
+        <DialogActions><Button disabled={deleteSaving} onClick={() => setDeleteRecord(null)}>Cancelar</Button><Button color="error" variant="contained" disabled={deleteSaving} onClick={() => void handleDelete()} startIcon={deleteSaving ? <CircularProgress size={18} /> : <DeleteOutlineRoundedIcon />}>Eliminar movimiento</Button></DialogActions>
+      </Dialog>
       <ClientHistoryMarkPaidDialog record={paymentRecord} onClose={() => setPaymentRecord(null)} onPaid={async (updated, message) => {
         setDetail(current => current?.id === updated.id ? updated : current);
         setRecords(current => current.map(record => record.id === updated.id ? updated : record));

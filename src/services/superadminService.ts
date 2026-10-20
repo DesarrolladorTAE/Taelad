@@ -2147,7 +2147,7 @@ export async function getSuperAdminClientHistoryById(
   id: number | string,
 ): Promise<ClientHistoryRecordResponse> {
   const response = await axiosClient.get<ClientHistoryRecordResponse>(
-    `/superadmin/client-history/${id}`,
+    `/superadmin/client-history/client-history/${id}`,
   );
 
   return response.data;
@@ -2368,4 +2368,13 @@ export async function downloadSuperAdminClientHistoryXml(
     response.data,
     fileName || `factura-historial-${id}.xml`,
   );
+}
+export type UpdateClientHistoryPayload = Omit<CreateClientHistoryPayload, "productos" | "uuid_fiscal"> & { productos: (CreateClientHistoryPayload["productos"][number] & { id?: number })[] };
+// api.php declara dos grupos client-history anidados.
+const historyMutationUrl = (id: number) => `/superadmin/client-history/client-history/historial-clientes/${id}`;
+export async function updateSuperAdminClientHistory(id: number, data: UpdateClientHistoryPayload): Promise<ClientHistoryRecordResponse> {
+  return (await axiosClient.put<ClientHistoryRecordResponse>(historyMutationUrl(id), data)).data;
+}
+export async function deleteSuperAdminClientHistory(id: number): Promise<{ message: string }> {
+  return (await axiosClient.delete<{ message: string }>(historyMutationUrl(id))).data;
 }
