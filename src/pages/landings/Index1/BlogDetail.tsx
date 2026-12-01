@@ -114,7 +114,8 @@ type PaginatedPostsResponse = {
 ========================= */
 
 const API_BASE_URL = (
-  process.env.REACT_APP_PUBLIC_API_URL ||
+  import.meta.env.VITE_PUBLIC_API_URL ||
+  import.meta.env.REACT_APP_PUBLIC_API_URL ||
   "https://api.tecnologiasadministrativas.com/api"
 ).replace(/\/+$/, "");
 

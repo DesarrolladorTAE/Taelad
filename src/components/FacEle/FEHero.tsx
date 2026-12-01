@@ -10,8 +10,8 @@ import Elad from "../../assets/images/FE/Elad.png";
 import Washer from "../../assets/images/FE/Washer.png";
 import TMC from "../../assets/images/FE/tmc_web.png";
 
-// Cambia la ruta abajo por la que quieras de fondo:
-const backgroundImg = require("../../assets/images/FE/6070859.jpg"); // O pon la ruta que necesites
+import backgroundImg from "../../assets/images/FE/6070859.jpg";
+import videoSrc from "../../assets/videos/VideoTaeconta.mp4";
 
 const FEHero = () => {
     const videoSrc = require("../../assets/videos/VideoTaeconta.mp4");

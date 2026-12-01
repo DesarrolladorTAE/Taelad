@@ -2,10 +2,14 @@ import React from "react";
 import { Container, Row, Col } from "react-bootstrap";
 import Logothetickets from "../../assets/images/MD/logothetickets.svg";
 
+import TaecontaLogo from "../../assets/images/Tae/TAECONTA-HORIZONTAL-600x227.webp";
+import StoreLogo from "../../assets/images/MD/logoc.png";
+import RechargeLogo from "../../assets/images/MD/logo1.png";
+
 const servicios = [
     {
         titulo: "Sistema de contabilidad y facturación en la nube",
-        imagen: require("../../assets/images/Tae/TAECONTA-HORIZONTAL-600x227.webp"),
+        imagen: TaecontaLogo,
         link: "https://www.taeconta.com/",
     },
     {
@@ -15,12 +19,12 @@ const servicios = [
     },
     {
         titulo: "Crea tu propia tienda en línea",
-        imagen: require("../../assets/images/MD/logoc.png"),
+        imagen: StoreLogo,
         link: "https://mitiendaenlineamx.com.mx/",
     },
     {
         titulo: "Venta de tiempo aire",
-        imagen: require("../../assets/images/MD/logo1.png"),
+        imagen: RechargeLogo,
         link: "https://telorecargo.com/",
     },
 ];
