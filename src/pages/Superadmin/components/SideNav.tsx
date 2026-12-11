@@ -16,6 +16,7 @@ import {
   DarkMode,
   Loyalty,
   MiscellaneousServices,
+  Devices,
 } from "@mui/icons-material";
 
 import {
@@ -679,6 +680,15 @@ export default function SideNav({
         >
           <MiscellaneousServices />
           Servicios
+        </Button>
+
+        <Button
+          fullWidth
+          sx={menuButtonSx("equipos")}
+          onClick={() => cambiarVista("equipos")}
+        >
+          <Devices />
+          Equipos
         </Button>
 
         <Button

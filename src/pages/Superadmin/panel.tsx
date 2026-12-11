@@ -18,6 +18,7 @@ import ClicMenuInicio from "./components/ClicMenu/ClicMenuInicio";
 import TeaTeDaMas from "./components/TeaTeDaMas";
 import BlogAdminShell from "./components/Blogs/BlogAdminShell";
 import TablaServices from "./components/TablaServices";
+import EquipmentPage from "./equipment/EquipmentPage";
 
 import TaecontaSystemPage from "./taeconta-system/TaecontaSystemPage";
 
@@ -80,6 +81,9 @@ export default function SuperAdminPanel() {
             return (
               <Usuarios />
             );
+
+          case "equipos":
+            return <EquipmentPage />;
 
           case "tabla_services":
             return (
