@@ -1,3 +1,8 @@
+import taecontaLogo from "../../assets/images/Tae/TAECONTA-HORIZONTAL-600x227.webp";
+import { CatalogVisible, useSystemsAccess } from "../../services/useSystemsAccess";
+import { Alert, Button, LinearProgress } from "@mui/material";
+import Sistemas from "../Superadmin/components/Sistemas";
+import { Navigate } from "react-router-dom";
 
 import React from "react";
 import { Routes, Route } from "react-router-dom";
@@ -12,8 +17,16 @@ import TaeTeDaMas from "./components/TaeTeDaMas";
 import SistemaDetalle from "./components/SistemaDetalle";
 
 export default function UsersApp() {
+  const {access,accessError,refresh} = useSystemsAccess();
   return (
+    <CatalogVisible.Provider value={access?.permissions.view === true}>
     <Routes>
+      <Route path="/sistemas" element={
+        accessError ? <Shell title="Panel"><Alert severity="error" action={<Button onClick={refresh}>Reintentar</Button>}>{accessError}</Alert></Shell> :
+        !access ? <LinearProgress/> :
+        access.permissions.view ? <Shell title="Sistemas"><Sistemas access={access} refresh={refresh}/></Shell> :
+        <Navigate replace to="/panel"/>
+      }/>
       <Route path="/" element={<Shell title="Panel de Sistemas"><Dashboard/></Shell>} />
       <Route path="/mi-cuenta" element={<Shell title="Mi cuenta"><MiCuenta/></Shell>} />
       <Route path="/datos-fiscales" element={<Shell title="Datos fiscales"><DatosFiscales/></Shell>} />
@@ -25,11 +38,12 @@ export default function UsersApp() {
       <Route path="/tae-te-da-mas" element={<Shell title="TAE te da más"><TaeTeDaMas/></Shell>} />
 
       {/* Detalles por sistema */}
-      <Route path="/sistema/taeconta" element={<Shell title="TAECONTA"><SistemaDetalle title="TAECONTA" image="/app/taeconta.png" /></Shell>} />
-      <Route path="/sistema/mitienda" element={<Shell title="MiTiendaEnLineaMX"><SistemaDetalle title="MiTiendaEnLineaMX" image="/app/mitienda.png" /></Shell>} />
-      <Route path="/sistema/telorecargo" element={<Shell title="Te Lo Recargo"><SistemaDetalle title="Te Lo Recargo" image="/app/telorecargo.png" /></Shell>} />
-      <Route path="/sistema/tbt" element={<Shell title="The Business Ticket"><SistemaDetalle title="The Business Ticket" image="/app/thebusinessticket.svg" /></Shell>} />
+      <Route path="/sistema/taeconta" element={<Shell title="TAECONTA"><SistemaDetalle title="TAECONTA" image={taecontaLogo} /></Shell>} />
+      <Route path="/sistema/mitienda" element={<Shell title="MiTiendaEnLineaMX"><SistemaDetalle title="MiTiendaEnLineaMX" image="/tae.png" /></Shell>} />
+      <Route path="/sistema/telorecargo" element={<Shell title="Te Lo Recargo"><SistemaDetalle title="Te Lo Recargo" image="/tae.png" /></Shell>} />
+      <Route path="/sistema/tbt" element={<Shell title="The Business Ticket"><SistemaDetalle title="The Business Ticket" image="/tae.png" /></Shell>} />
     </Routes>
+    </CatalogVisible.Provider>
 
   );
 }

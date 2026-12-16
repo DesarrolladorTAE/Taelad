@@ -1,6 +1,9 @@
+import { workspaceTheme } from "../../Superadmin/workspaceTheme";
+import { useLocation } from "react-router-dom";
 import React, { useMemo, useState } from "react";
 import {
   ThemeProvider,
+  useMediaQuery,
   createTheme,
   CssBaseline,
   Box,
@@ -68,7 +71,11 @@ export default function Shell({
 }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"light" | "dark">("light");
-  const theme = useBrandTheme(mode);
+  const baseTheme = useBrandTheme(mode);
+  const catalog = useLocation().pathname.replace(/\/$/,"")==="/panel/sistemas";
+  const theme = useMemo(()=>catalog ? workspaceTheme(mode==="dark") : baseTheme,[catalog,mode,baseTheme]);
+  const desktop = useMediaQuery(theme.breakpoints.up("md"));
+  React.useEffect(()=>{ if (desktop) setOpen(false); },[desktop]);
 
   return (
     <ThemeProvider theme={theme}>
@@ -77,13 +84,13 @@ export default function Shell({
       <Box
         sx={{
           display: "flex",
-          minHeight: "100vh",
+          flexDirection: "column",
+          minHeight: "100dvh",
           bgcolor: "background.default",
-          overflowX: "hidden",
         }}
       >
         <AppBar
-          position="fixed"
+          position="sticky"
           color="transparent"
           elevation={0}
           sx={{
@@ -109,6 +116,7 @@ export default function Shell({
             }}
           >
             <IconButton
+              aria-label={"Abrir men\u00fa"} aria-expanded={open}
               color="inherit"
               onClick={() => setOpen(true)}
               sx={{
@@ -125,9 +133,7 @@ export default function Shell({
                 flexGrow: 1,
                 fontWeight: 700,
                 fontSize: { xs: 16, sm: 20 },
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
+                minWidth: 0, overflowWrap: "anywhere", py: 1, lineHeight: 1.3,
               }}
             >
               {title || "Panel de Sistemas"}
@@ -136,10 +142,12 @@ export default function Shell({
             <FormControlLabel
               sx={{
                 m: 0,
-                display: { xs: "none", sm: "flex" },
+                flexShrink: 0,
+                "& .MuiFormControlLabel-label": { display:{xs:"none",sm:"block"} },
               }}
               control={
                 <Switch
+                  inputProps={{"aria-label":"Modo oscuro"}}
                   checked={mode === "dark"}
                   onChange={() =>
                     setMode(mode === "dark" ? "light" : "dark")
@@ -159,13 +167,13 @@ export default function Shell({
 
         <Drawer
           variant="temporary"
-          open={open}
+          open={open && !desktop}
           onClose={() => setOpen(false)}
-          ModalProps={{ keepMounted: true }}
+          ModalProps={{ keepMounted: false }}
           sx={{
             display: { xs: "block", md: "none" },
             "& .MuiDrawer-paper": {
-              width: drawerWidth,
+              width: "min(288px, 90vw)",
               boxSizing: "border-box",
               overflowX: "hidden",
             },
@@ -178,7 +186,7 @@ export default function Shell({
           variant="permanent"
           open
           sx={{
-            width: drawerWidth,
+            width: 0,
             flexShrink: 0,
             display: { xs: "none", md: "block" },
             "& .MuiDrawer-paper": {
@@ -202,8 +210,9 @@ export default function Shell({
             minWidth: 0,
             width: { xs: "100%", md: `calc(100% - ${drawerWidth}px)` },
             p: { xs: 1.5, sm: 2, md: 3 },
-            pt: { xs: 8, sm: 9 },
-            overflowX: "hidden",
+            ml: { xs: 0, md: drawerWidth+"px" },
+            overflowX: "auto",
+            "& .MuiStack-root, & .MuiGrid-item": { minWidth: 0 },
           }}
         >
           {children}

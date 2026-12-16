@@ -375,7 +375,7 @@ export default function Login() {
         >
           <Box
             component="img"
-            src="/logo/tae.png"
+            src="/tae.png"
             alt="Logo TAE"
             sx={{ width: 96, height: "auto" }}
           />

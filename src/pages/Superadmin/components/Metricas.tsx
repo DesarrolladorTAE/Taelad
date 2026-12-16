@@ -2339,44 +2339,7 @@ export default function Metricas({ darkMode = false, setView }: Props) {
 
   return (
     <Box sx={{ pb: { xs: 2, md: 4 }, width: "100%", minWidth: 0 }}>
-      <Paper
-        sx={{
-          position: "relative",
-          overflow: "hidden",
-          p: { xs: 2, sm: 2.5, md: 4 },
-          mb: { xs: 2, md: 3 },
-          borderRadius: { xs: 3, sm: 4, md: 5 },
-          color: "#fff",
-          border: "1px solid",
-          borderColor: alpha("#ffffff", 0.12),
-          background: isDark
-            ? "linear-gradient(135deg, #0F172A 0%, #0B3B67 55%, #0B6E8E 100%)"
-            : "linear-gradient(135deg, #0F4C81 0%, #0B78C4 55%, #13A3B8 100%)",
-          boxShadow: isDark
-            ? "0 24px 60px rgba(0,0,0,.35)"
-            : "0 24px 60px rgba(15,76,129,.22)",
-          "&::before": {
-            content: '""',
-            position: "absolute",
-            width: 260,
-            height: 260,
-            right: -70,
-            top: -120,
-            borderRadius: "50%",
-            bgcolor: "rgba(255,255,255,.08)",
-          },
-          "&::after": {
-            content: '""',
-            position: "absolute",
-            width: 180,
-            height: 180,
-            right: 140,
-            bottom: -110,
-            borderRadius: "50%",
-            bgcolor: "rgba(255,255,255,.06)",
-          },
-        }}
-      >
+      <Paper variant="outlined" sx={{p:{xs:2,md:3},mb:3}}>
         <Box
           sx={{
             position: "relative",
@@ -2389,36 +2352,14 @@ export default function Metricas({ darkMode = false, setView }: Props) {
           }}
         >
           <Box sx={{ width: "100%", minWidth: 0 }}>
-            <Chip
-              icon={<InsightsIcon />}
-              label="Panel ejecutivo"
-              size="small"
-              sx={{
-                mb: 1.5,
-                color: "#fff",
-                fontWeight: 800,
-                bgcolor: "rgba(255,255,255,.14)",
-                "& .MuiChip-icon": { color: "#fff" },
-              }}
-            />
-
-            <Typography
-              variant="h3"
-              fontWeight={950}
-              sx={{
-                fontSize: { xs: 28, sm: 34, md: 42 },
-                lineHeight: 1.08,
-                letterSpacing: { xs: -0.4, md: -1 },
-                whiteSpace: { xs: "normal", md: "nowrap" },
-              }}
-            >
+            <Typography component="h1" variant="h4">
               Métricas generales
             </Typography>
 
             <Typography
               sx={{
                 mt: 1,
-                color: "rgba(255,255,255,.82)",
+                color: "text.secondary",
                 fontSize: { xs: 14, sm: 16 },
               }}
             >
@@ -2436,9 +2377,9 @@ export default function Metricas({ darkMode = false, setView }: Props) {
                 icon={<CalendarMonthIcon />}
                 label={`Periodo ${periodLabel}`}
                 sx={{
-                  color: "#fff",
-                  bgcolor: "rgba(255,255,255,.12)",
-                  "& .MuiChip-icon": { color: "#fff" },
+                  color: "text.primary",
+                  bgcolor: "action.hover",
+                  "& .MuiChip-icon": { color: "text.primary" },
                 }}
               />
 
@@ -2449,8 +2390,8 @@ export default function Metricas({ darkMode = false, setView }: Props) {
                     : consolidatedSnapshot?.synced_at
                 )}`}
                 sx={{
-                  color: "#fff",
-                  bgcolor: "rgba(255,255,255,.12)",
+                  color: "text.primary",
+                  bgcolor: "action.hover",
                 }}
               />
             </Stack>
@@ -2469,7 +2410,7 @@ export default function Metricas({ darkMode = false, setView }: Props) {
               minWidth: 0,
               p: { xs: 1, sm: 1.5 },
               borderRadius: 3,
-              bgcolor: "rgba(255,255,255,.1)",
+              bgcolor: "action.hover",
               backdropFilter: "blur(10px)",
               boxSizing: "border-box",
             }}
@@ -2554,17 +2495,7 @@ export default function Metricas({ darkMode = false, setView }: Props) {
                 minHeight: 40,
                 whiteSpace: "nowrap",
                 overflow: "visible",
-                bgcolor: isDark ? "rgba(255,255,255,.16)" : "#fff",
-                color: isDark ? "#fff" : "#0F4C81",
-                border: isDark
-                  ? "1px solid rgba(255,255,255,.22)"
-                  : "1px solid rgba(255,255,255,.7)",
-                fontWeight: 900,
-                "& .MuiButton-startIcon": { flexShrink: 0 },
-                "&:hover": {
-                  bgcolor: isDark ? "rgba(255,255,255,.24)" : "#F8FAFC",
-                },
-              }}
+                }}
             >
               Actualizar
             </Button>

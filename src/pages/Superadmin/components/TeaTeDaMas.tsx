@@ -1,3 +1,4 @@
+import taecontaLogo from "../../../assets/images/Tae/TAECONTA-HORIZONTAL-600x227.webp";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Alert,
@@ -187,11 +188,11 @@ function logoSistema(value?: string | null) {
     .toLowerCase();
 
   const logos: Record<string, string> = {
-    mtelmx: "/app/mitienda.png",
-    taeconta: "/app/taeconta.png",
-    clicmenu: "/logo/clicmenu-naranja.png",
-    telorecargo: "/app/telorecargo.png",
-    chatingbot: "/app/chatingbot.png",
+    mtelmx: "/tae.png",
+    taeconta: taecontaLogo,
+    clicmenu: "/tae.png",
+    telorecargo: "/tae.png",
+    chatingbot: "/tae.png",
   };
 
   return logos[key] || "";

@@ -1,716 +1,163 @@
-import type { KeyboardEvent } from "react";
-
+import { DataTable } from "../ui/DataTable";
+import { useToast } from "../ui/feedback";
+import { useEffect, useState } from "react";
 import {
-  alpha,
-  Box,
-  Card,
-  CardContent,
-  Chip,
-  Grid,
-  Stack,
-  Typography,
-  useTheme,
+  Box, Button, Chip, MenuItem, Paper, Snackbar, Stack, Tab, Tabs, TextField, Typography,
 } from "@mui/material";
-
 import { useNavigate } from "react-router-dom";
+import { Access, failure, System, systems } from "../../../services/systems";
+import { LuArrowUpRight, LuEye, LuPencil, LuTrash2, LuUndo2 } from "react-icons/lu";
+import { AppIconButton } from "../ui/controls";
+import { PageHeader, WorkspaceIcon } from "./WorkspaceUI";
+import { Operation, PermissionsDialog, SystemDialog } from "./SystemDialogs";
 
-type LogoMode =
-  | "normal"
-  | "remove-white-dark";
-
-type Sistema = {
-  id: string;
-  nombre: string;
-  logo: string;
-  descripcion: string;
-  estado: string;
-  logoMode?: LogoMode;
-};
+function SystemIdentity({row}:{row:System}) {
+  const [failed,setFailed] = useState(false);
+  const logo = row.logo_url?.trim();
+  const initials = row.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase();
+  return <Stack direction="row" alignItems="center" gap={1.5}>
+    <Box sx={{width:40,height:40,flexShrink:0,display:"grid",placeItems:"center",
+      bgcolor:logo&&!failed?"common.white":"action.selected",color:"primary.main",
+      border:1,borderColor:"divider",borderRadius:2.5,fontSize:13,fontWeight:600}}>
+      {logo&&!failed ?
+        <img src={logo} alt={"Logo de "+row.name} width={34} height={34} loading="lazy"
+          decoding="async" referrerPolicy="no-referrer" style={{objectFit:"contain"}} onError={()=>setFailed(true)}/> :
+        <span aria-hidden>{initials}</span>}
+    </Box>
+    <Box minWidth={0}>
+      <Typography fontWeight={600}>{row.name}</Typography>
+      <Typography color="text.secondary" variant="caption">{row.slug}</Typography>
+    </Box>
+  </Stack>;
+}
 
 type Props = {
-  setView?: (
-    view: string,
-  ) => void;
+  access?:Access;
+  refresh?:()=>void;
+  setView?:(view:string)=>void;
 };
 
-const sistemas: Sistema[] = [
-  {
-    id: "taeconta",
-    nombre: "TAECONTA",
-    logo: "/app/taeconta.png",
-    descripcion:
-      "Sistema contable, fiscal y administrativo",
-    estado: "Activo",
-  },
-  {
-    id: "telorecargo",
-    nombre: "TELORECARGO",
-    logo: "/app/telorecargo.png",
-    descripcion:
-      "Sistema de recargas electrónicas y servicios",
-    estado: "Activo",
-  },
-  {
-    id: "mitienda",
-    nombre: "MI TIENDA",
-    logo: "/app/mitienda.png",
-    descripcion:
-      "Sistema de tienda en línea y punto de venta",
-    estado: "Activo",
-  },
-  {
-    id: "clicmenu",
-    nombre: "CLICMENU",
-    logo:
-      "/logo/clicmenu-naranja.png",
-    descripcion:
-      "Sistema de gestión para restaurantes, pedidos y control operativo",
-    estado: "Activo",
-  },
-  {
-    id: "elad",
-    nombre:
-      "TECNOLOGÍAS ADMINISTRATIVAS ELAD",
-    logo: "/logo/logo.png",
-    descripcion:
-      "Administración del blog institucional de Tecnologías Administrativas ELAD",
-    estado: "Activo",
-    logoMode:
-      "remove-white-dark",
-  },
-];
+function destination(row:System) {
+  const slug = row.slug.toLowerCase().replace(/[-_]/g,"");
+  switch(slug) {
+    case "mitienda": case "mitiendaenlineamx": case "mtelmx": case "mitiendaenlinea":
+      return "mitienda-dashboard";
+    case "clicmenu": return "clicmenu-inicio";
+    case "taeconta": return "taeconta";
+    case "telorecargo": return "telorecargo";
+    case "elad": case "tae": case "tecnologiasadministrativaselad": return "elad-blog";
+    default: return "";
+  }
+}
 
-export default function Sistemas({
-  setView,
-}: Props) {
-  const navigate =
-    useNavigate();
+export default function Sistemas({access,refresh,setView}:Props) {
+  const navigate = useNavigate();
+  const rights = access?.permissions;
+  const [query,setQuery] = useState({search:"",status:"",page:1,per_page:30,trash:false});
+  const [rows,setRows] = useState<System[]>([]);
+  const [total,setTotal] = useState(0);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState("");
+  const [toast,setToast] = useState("");
+  const [action,setAction] = useState<Operation|"permissions">();
+  const [version,setVersion] = useState(0);
 
-  const theme = useTheme();
 
-  const isDark =
-    theme.palette.mode ===
-    "dark";
+  useEffect(()=>{
+    if (!rights?.view) return;
+    const controller = new AbortController();
+    const {page,per_page,search,status,trash} = query;
+    setLoading(true);
+    setRows([]);
+    setError("");
+    systems.list({page,per_page,search:search||undefined,status:status||undefined,trashed:trash?1:undefined},controller.signal)
+      .then(({data,meta})=>{
+        if (controller.signal.aborted) return;
+        const last = Math.max(1,Math.ceil(meta.total/per_page));
+        if (page>last) {
+          setQuery(q=>({...q,page:last}));
+          return;
+        }
+        setRows(data);
+        setTotal(meta.total);
+      }).catch(e=>{
+        if (controller.signal.aborted) return;
+        const problem = failure(e);
+        setError(problem.message);
+        if (problem.status===401 || problem.status===403) refresh?.();
+      }).finally(()=>{if (!controller.signal.aborted) setLoading(false)});
+    return ()=>controller.abort();
+  },[query,version,rights?.view]);
 
-  const abrirSistema = (
-    sistema: Sistema,
-  ) => {
-    if (!sistema?.id) {
-      return;
+  const notifications=useToast();
+  if (!access || !rights?.view) return null;
+  function open(target:string) {
+    if (target==="taeconta") {
+      sessionStorage.setItem("taeconta_cuentas_vigencia","todas");
+      sessionStorage.removeItem("taeconta_cuentas_focus");
+      navigate("/superadmin/systems/taeconta");
+    } else if (target==="telorecargo") {
+      navigate("/superadmin/telorecargo");
+    } else {
+      setView?.(target);
+      navigate("/superadmin/");
     }
-
-    switch (sistema.id) {
-      case "mitienda":
-        setView?.(
-          "mitienda-dashboard",
-        );
-
-        navigate(
-          "/superadmin/",
-        );
-
-        return;
-
-      case "clicmenu":
-        setView?.(
-          "clicmenu-inicio",
-        );
-
-        navigate(
-          "/superadmin/",
-        );
-
-        return;
-
-      case "taeconta":
-        /*
-         * Entrada normal desde Sistemas.
-         *
-         * Debe abrir directamente el Dashboard completo
-         * de TAECONTA, desde arriba.
-         *
-         * Se limpia cualquier filtro/focus que pudiera
-         * venir de Métricas o Alertas.
-         */
-        sessionStorage.setItem(
-          "taeconta_cuentas_vigencia",
-          "todas",
-        );
-
-        sessionStorage.removeItem(
-          "taeconta_cuentas_focus",
-        );
-
-        navigate(
-          "/superadmin/systems/taeconta",
-        );
-
-        return;
-
-      case "telorecargo":
-        navigate(
-          "/superadmin/telorecargo",
-        );
-
-        return;
-
-      case "elad":
-        setView?.(
-          "elad-blog",
-        );
-
-        navigate(
-          "/superadmin/",
-        );
-
-        return;
-
-      default:
-        return;
-    }
+  }
+  const dialogs = {
+    canUpdate:rights.update,
+    close:()=>setAction(undefined),
+    denied:()=>refresh?.(),
+    done:(message:string)=>{
+      if(notifications) notifications.success(message); else setToast(message);
+      setAction(undefined);
+      if (action==="permissions") refresh?.();
+      else setVersion(n=>n+1);
+    },
   };
-
-  const manejarTeclado = (
-    event: KeyboardEvent<HTMLDivElement>,
-    sistema: Sistema,
-  ) => {
-    if (
-      event.key === "Enter" ||
-      event.key === " "
-    ) {
-      event.preventDefault();
-
-      abrirSistema(
-        sistema,
-      );
-    }
-  };
-
-  const getLogoFilter = (
-    sistema: Sistema,
-  ) => {
-    if (!isDark) {
-      return "none";
-    }
-
-    if (
-      sistema.logoMode ===
-      "remove-white-dark"
-    ) {
-      return [
-        "invert(1)",
-        "hue-rotate(180deg)",
-        "saturate(1.28)",
-        "contrast(1.12)",
-        "brightness(1.15)",
-        "drop-shadow(0 3px 8px rgba(0,0,0,.28))",
-      ].join(" ");
-    }
-
-    return [
-      "drop-shadow(0 0 1px rgba(255,255,255,.60))",
-      "drop-shadow(0 3px 8px rgba(0,0,0,.25))",
-    ].join(" ");
-  };
-
-  return (
-    <Box
-      sx={{
-        width: "100%",
-
-        minWidth: 0,
-
-        pb: {
-          xs: 2,
-          md: 4,
-        },
-      }}
-    >
-      <Box
-        mb={{
-          xs: 2.5,
-          md: 3.5,
-        }}
-      >
-        <Typography
-          variant="h4"
-          fontWeight={900}
-          sx={{
-            fontSize: {
-              xs: 28,
-              sm: 32,
-              md: 36,
-            },
-
-            lineHeight: 1.1,
-          }}
-        >
-          Sistemas
-        </Typography>
-
-        <Typography
-          color="text.secondary"
-          sx={{
-            mt: 0.8,
-
-            fontSize: {
-              xs: 14,
-              md: 15,
-            },
-          }}
-        >
-          Control general de sistemas
-          registrados.
-        </Typography>
-      </Box>
-
-      <Grid
-        container
-        spacing={{
-          xs: 2,
-          sm: 2.5,
-          md: 3,
-        }}
-      >
-        {sistemas.map(
-          (sistema) => {
-            const isElad =
-              sistema.id ===
-              "elad";
-
-            const removeWhiteBackground =
-              isDark &&
-              sistema.logoMode ===
-                "remove-white-dark";
-
-            return (
-              <Grid
-                item
-                xs={12}
-                sm={6}
-                lg={4}
-                key={
-                  sistema.id
-                }
-              >
-                <Card
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Abrir ${sistema.nombre}`}
-                  onClick={() =>
-                    abrirSistema(
-                      sistema,
-                    )
-                  }
-                  onKeyDown={(
-                    event,
-                  ) =>
-                    manejarTeclado(
-                      event,
-                      sistema,
-                    )
-                  }
-                  elevation={0}
-                  sx={{
-                    height:
-                      "100%",
-
-                    minHeight: {
-                      xs: 290,
-                      sm: 310,
-                      md: 320,
-                    },
-
-                    display:
-                      "flex",
-
-                    flexDirection:
-                      "column",
-
-                    cursor:
-                      "pointer",
-
-                    borderRadius:
-                      {
-                        xs: 3,
-                        md: 4,
-                      },
-
-                    border:
-                      "1px solid",
-
-                    borderColor:
-                      "divider",
-
-                    bgcolor:
-                      "background.paper",
-
-                    color:
-                      "text.primary",
-
-                    overflow:
-                      "hidden",
-
-                    outline:
-                      "none",
-
-                    boxShadow:
-                      isDark
-                        ? "0 16px 36px rgba(0,0,0,.24)"
-                        : "0 16px 36px rgba(15,23,42,.07)",
-
-                    transition:
-                      "transform .2s ease, box-shadow .2s ease, border-color .2s ease",
-
-                    "&:hover": {
-                      transform:
-                        "translateY(-4px)",
-
-                      borderColor:
-                        "primary.main",
-
-                      boxShadow:
-                        isDark
-                          ? "0 22px 48px rgba(0,0,0,.36)"
-                          : "0 22px 48px rgba(15,23,42,.13)",
-                    },
-
-                    "&:focus-visible":
-                      {
-                        borderColor:
-                          "primary.main",
-
-                        boxShadow: `0 0 0 3px ${alpha(
-                          theme
-                            .palette
-                            .primary
-                            .main,
-                          0.22,
-                        )}`,
-                      },
-                  }}
-                >
-                  <CardContent
-                    sx={{
-                      p: {
-                        xs: 2,
-                        sm: 2.5,
-                        md: 3,
-                      },
-
-                      "&:last-child":
-                        {
-                          pb: {
-                            xs: 2,
-                            sm: 2.5,
-                            md: 3,
-                          },
-                        },
-
-                      flex: 1,
-
-                      display:
-                        "flex",
-
-                      flexDirection:
-                        "column",
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        width:
-                          "100%",
-
-                        height: {
-                          xs: 100,
-                          sm: 108,
-                          md: 116,
-                        },
-
-                        mb: {
-                          xs: 2,
-                          md: 2.5,
-                        },
-
-                        px: {
-                          xs: 1.5,
-                          md: 2,
-                        },
-
-                        py: 1.5,
-
-                        display:
-                          "grid",
-
-                        placeItems:
-                          "center",
-
-                        overflow:
-                          "hidden",
-
-                        borderRadius:
-                          3,
-
-                        border:
-                          "1px solid",
-
-                        borderColor:
-                          isDark
-                            ? alpha(
-                                theme
-                                  .palette
-                                  .common
-                                  .white,
-                                0.11,
-                              )
-                            : alpha(
-                                theme
-                                  .palette
-                                  .common
-                                  .black,
-                                0.07,
-                              ),
-
-                        bgcolor:
-                          isDark
-                            ? alpha(
-                                theme
-                                  .palette
-                                  .common
-                                  .white,
-                                0.018,
-                              )
-                            : alpha(
-                                theme
-                                  .palette
-                                  .common
-                                  .black,
-                                0.018,
-                              ),
-
-                        backgroundImage:
-                          isDark
-                            ? `radial-gradient(
-                                circle at center,
-                                ${alpha(
-                                  theme
-                                    .palette
-                                    .common
-                                    .white,
-                                  0.035,
-                                )} 0%,
-                                transparent 70%
-                              )`
-                            : `linear-gradient(
-                                145deg,
-                                ${alpha(
-                                  theme
-                                    .palette
-                                    .common
-                                    .white,
-                                  0.84,
-                                )},
-                                ${alpha(
-                                  theme
-                                    .palette
-                                    .common
-                                    .black,
-                                  0.018,
-                                )}
-                              )`,
-
-                        boxShadow:
-                          isDark
-                            ? `inset 0 0 0 1px ${alpha(
-                                theme
-                                  .palette
-                                  .common
-                                  .white,
-                                0.018,
-                              )}`
-                            : `inset 0 1px 0 ${alpha(
-                                theme
-                                  .palette
-                                  .common
-                                  .white,
-                                0.84,
-                              )}`,
-                      }}
-                    >
-                      <Box
-                        component="img"
-                        src={
-                          sistema.logo
-                        }
-                        alt={`Logo de ${sistema.nombre}`}
-                        loading="lazy"
-                        draggable={
-                          false
-                        }
-                        sx={{
-                          display:
-                            "block",
-
-                          width:
-                            isElad
-                              ? {
-                                  xs: 170,
-                                  sm: 190,
-                                  md: 205,
-                                }
-                              : "auto",
-
-                          height:
-                            "auto",
-
-                          maxWidth:
-                            isElad
-                              ? {
-                                  xs: "92%",
-                                  sm: "90%",
-                                  md: "88%",
-                                }
-                              : {
-                                  xs: "88%",
-                                  sm: "84%",
-                                  md: "80%",
-                                },
-
-                          maxHeight:
-                            isElad
-                              ? {
-                                  xs: 88,
-                                  sm: 94,
-                                  md: 100,
-                                }
-                              : {
-                                  xs: 64,
-                                  sm: 70,
-                                  md: 76,
-                                },
-
-                          objectFit:
-                            "contain",
-
-                          objectPosition:
-                            "center",
-
-                          pointerEvents:
-                            "none",
-
-                          userSelect:
-                            "none",
-
-                          mixBlendMode:
-                            removeWhiteBackground
-                              ? "screen"
-                              : "normal",
-
-                          filter:
-                            getLogoFilter(
-                              sistema,
-                            ),
-
-                          opacity:
-                            removeWhiteBackground
-                              ? 0.98
-                              : 1,
-
-                          transition:
-                            "filter .2s ease, opacity .2s ease, transform .2s ease",
-
-                          ".MuiCard-root:hover &":
-                            {
-                              transform:
-                                "scale(1.025)",
-                            },
-                        }}
-                      />
-                    </Box>
-
-                    <Typography
-                      component="h2"
-                      fontWeight={
-                        900
-                      }
-                      sx={{
-                        fontSize:
-                          {
-                            xs: 18,
-                            md: 20,
-                          },
-
-                        lineHeight:
-                          1.25,
-
-                        minHeight:
-                          {
-                            xs: "auto",
-
-                            md: isElad
-                              ? 50
-                              : 25,
-                          },
-                      }}
-                    >
-                      {
-                        sistema.nombre
-                      }
-                    </Typography>
-
-                    <Typography
-                      color="text.secondary"
-                      sx={{
-                        mt: 0.8,
-
-                        fontSize:
-                          {
-                            xs: 13,
-                            md: 14,
-                          },
-
-                        lineHeight:
-                          1.55,
-                      }}
-                    >
-                      {
-                        sistema.descripcion
-                      }
-                    </Typography>
-
-                    <Stack
-                      direction="row"
-                      justifyContent="flex-start"
-                      mt="auto"
-                      pt={2.5}
-                    >
-                      <Chip
-                        label={
-                          sistema.estado
-                        }
-                        size="small"
-                        color={
-                          sistema.estado ===
-                          "Activo"
-                            ? "success"
-                            : "default"
-                        }
-                        sx={{
-                          fontWeight:
-                            800,
-
-                          borderRadius:
-                            2,
-                        }}
-                      />
-                    </Stack>
-                  </CardContent>
-                </Card>
-              </Grid>
-            );
-          },
-        )}
-      </Grid>
-    </Box>
-  );
+  return <>
+    <PageHeader title="Sistemas" description="Consulta las plataformas registradas y sus datos de publicación."
+      actions={<Stack direction="row" gap={1} flexWrap="wrap">
+        {access.manage_permissions && <Button variant="outlined" onClick={()=>setAction("permissions")}>Permisos</Button>}
+        {rights.create && !query.trash && <Button variant="contained" onClick={()=>setAction({kind:"create"})}>Nuevo sistema</Button>}
+      </Stack>}/>
+    <Paper variant="outlined" sx={{overflow:"hidden"}}>
+      <Tabs value={Number(query.trash)} onChange={(_,v)=>setQuery({...query,page:1,trash:v===1})} aria-label="Vista del catálogo">
+        <Tab label="Catálogo"/><Tab label="Papelera"/>
+      </Tabs>
+      <DataTable label="Sistemas registrados" rows={rows} id={row=>row.id} loading={loading} error={error}
+        server={{...query,total,change:params=>setQuery(current=>({...current,...params}))}}
+        searchLabel="Buscar sistemas" refresh={()=>setVersion(n=>n+1)} filtered={!!query.status}
+        emptyText={query.trash?"La papelera está vacía.":"Aún no hay sistemas registrados."}
+        filters={<TextField label="Estado" select value={query.status} sx={{minWidth:140,flex:{xs:"1 1 120px",sm:"0 1 160px"}}}
+          onChange={e=>setQuery({...query,status:e.target.value,page:1})}>
+          <MenuItem value="">Todos</MenuItem><MenuItem value="active">Activo</MenuItem><MenuItem value="inactive">Inactivo</MenuItem>
+        </TextField>}
+        columns={[
+          {key:"name",label:"Sistema",render:row=><SystemIdentity key={row.logo_url} row={row}/>},
+          {key:"description",label:"Descripción",render:row=><Typography color="text.secondary">{row.description||"—"}</Typography>},
+          {key:"status",label:"Estado",render:row=><Chip size="small" label={row.status==="active"?"Activo":"Inactivo"} color={row.status==="active"?"success":"default"}/>},
+        ]}
+        actions={row=>{
+          const target=destination(row);
+          const action = (label:string, icon:typeof LuEye, run:()=>void, danger=false) => (
+            <AppIconButton size="sm" aria-label={label+" "+row.name} onClick={run}
+              sx={{color:"text.secondary","&:hover, &:focus-visible":{
+                color:danger?"error.main":"primary.main",bgcolor:danger?"action.hover":"action.selected"
+              }}}>
+              <WorkspaceIcon icon={icon} size={17} aria-hidden/>
+            </AppIconButton>
+          );
+          if(query.trash) return rights.restore ? action("Restaurar",LuUndo2,()=>setAction({kind:"restore",row})) : "—";
+          return <Stack direction="row" gap={.5} alignItems="center" flexWrap="wrap">
+            {setView && target && action("Abrir",LuArrowUpRight,()=>open(target))}
+            {action("Ver detalle de",LuEye,()=>setAction({kind:"view",row}))}
+            {rights.update && action("Editar",LuPencil,()=>setAction({kind:"update",row}))}
+            {rights.delete && action("Eliminar",LuTrash2,()=>setAction({kind:"delete",row}),true)}
+          </Stack>;
+        }}/>
+    </Paper>
+    {action==="permissions" ? access.manage_permissions && <PermissionsDialog {...dialogs}/> :
+      action && rights[action.kind] && <SystemDialog action={action} {...dialogs}/>}
+    <Snackbar open={!!toast} autoHideDuration={3500} onClose={()=>setToast("")} message={toast}/>
+  </>;
 }

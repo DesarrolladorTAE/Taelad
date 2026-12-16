@@ -25,7 +25,7 @@ import TaecontaSystemPage from "./taeconta-system/TaecontaSystemPage";
 export default function SuperAdminPanel() {
   return (
     <Shell>
-      {(darkMode, view, setView) => {
+      {(darkMode, view, setView, access, refresh) => {
         switch (view) {
           /* =====================================================
              GENERAL
@@ -48,7 +48,7 @@ export default function SuperAdminPanel() {
 
           case "sistemas":
             return (
-              <Sistemas
+              <Sistemas access={access} refresh={refresh}
                 setView={setView}
               />
             );

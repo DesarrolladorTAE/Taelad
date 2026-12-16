@@ -1,3 +1,4 @@
+import taecontaLogo from "../../../assets/images/Tae/TAECONTA-HORIZONTAL-600x227.webp";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Box,
@@ -34,35 +35,35 @@ const SECTION_META: Record<
     desc: "Folios, timbrado CFDI 4.0 y módulos contables.",
     color: brandBlue,
     icon: <BusinessIcon />,
-    banner: "/app/taeconta.png",
+    banner: taecontaLogo,
   },
   tae: {
     title: "TAE (Servicios Web)",
     desc: "Diseño web, mantenimiento, SEO y branding.",
     color: brandOrange,
     icon: <DesignServicesIcon />,
-    banner: "/logo/tae.png", // ✅ imagen que pediste para TAE
+    banner: "/tae.png", // ✅ imagen que pediste para TAE
   },
   mitienda: {
     title: "Mi Tienda en Línea MX",
     desc: "POS + Tienda en línea con reportes y suscripciones.",
     color: brandOrange,
     icon: <StoreIcon />,
-    banner: "/app/mitienda.png",
+    banner: "/tae.png",
   },
   telorecargo: {
     title: "Te Lo Recargo",
     desc: "Recargas electrónicas para revendedores y retail.",
     color: "#22C55E",
     icon: <FlashOnIcon />,
-    banner: "/app/telorecargo.png",
+    banner: "/tae.png",
   },
   tbt: {
     title: "The Business Ticket",
     desc: "Tickets, control y trazabilidad de soporte.",
     color: "#8B5CF6",
     icon: <ConfirmationNumberIcon />,
-    banner: "/app/thebusinessticket.svg",
+    banner: "/tae.png",
   },
 };
 
@@ -196,7 +197,7 @@ export default function ProductosTae() {
                           <CardMedia
                             component="img"
                             height="140"
-                            image={p.url_imagen || (key === "tae" ? "/logoTAE.png" : "/app/placeholder.png")}
+                            image={p.url_imagen || "/tae.png"}
                             alt={p.name}
                             sx={{ objectFit: "contain", p: 1 }}
                           />

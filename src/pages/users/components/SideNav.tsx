@@ -1,3 +1,4 @@
+import { CatalogVisible } from "../../../services/useSystemsAccess";
 import React, { useEffect, useState } from "react";
 import {
   Box,
@@ -7,7 +8,6 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
-  Avatar,
   Chip,
   Typography,
 } from "@mui/material";
@@ -20,7 +20,7 @@ import StoreIcon from "@mui/icons-material/Store";
 import HistoryIcon from "@mui/icons-material/History";
 import WorkspacePremiumIcon from "@mui/icons-material/WorkspacePremium";
 import LogoutIcon from "@mui/icons-material/Logout";
-import { brandBlack, brandBlue } from "./Shell";
+import PanelBrand from "../../../components/PanelBrand";
 import { authSession } from "../../../services/api";
 
 const navItems = [
@@ -34,6 +34,7 @@ const navItems = [
 ];
 
 export default function SideNav({ onNavigate }: { onNavigate?: () => void }) {
+  const canView = React.useContext(CatalogVisible);
   const navigate = useNavigate();
   const [user, setUser] = useState<{ name?: string; apellidos?: string } | null>(null);
 
@@ -96,15 +97,10 @@ export default function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      {/* Encabezado con logo y nombre del usuario */}
-      <Box sx={{ p: 2, display: "flex", alignItems: "center", gap: 1 }}>
-        <Avatar
-          src="/logo/tae.png"
-          alt="Logo TAE"
-          sx={{ bgcolor: brandBlack, border: `2px solid ${brandBlue}`, width: 50, height: 50 }}
-        />
-        <Box>
+    <Box sx={{ minHeight: "100%", display: "flex", flexDirection: "column", pb:"env(safe-area-inset-bottom)" }}>
+      <Box sx={{ p: 2 }}>
+        <PanelBrand />
+        <Box sx={{ mt: 2, overflowWrap:"anywhere" }}>
           <Typography variant="subtitle1" fontWeight={700} sx={{ lineHeight: 1.2 }}>
             {user ? `${user.name} ${user.apellidos || ""}` : "Cargando..."}
           </Typography>
@@ -116,7 +112,7 @@ export default function SideNav({ onNavigate }: { onNavigate?: () => void }) {
 
       {/* Navegación principal */}
       <List sx={{ flex: 1 }}>
-        {navItems.map((item) => (
+        {(canView ? [...navItems,{label:"Sistemas",to:"/panel/sistemas",icon:<DashboardIcon/>,exact:true}] : navItems).map((item) => (
           <ListItem key={item.to} disablePadding>
             <ListItemButton
               component={NavLink}

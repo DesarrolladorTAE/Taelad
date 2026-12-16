@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { MetricCard, PageHeader } from "./WorkspaceUI";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -12,7 +13,7 @@ import {
   Chip,
   CircularProgress,
   Divider,
-  GlobalStyles,
+  Skeleton,
   Grid,
   LinearProgress,
   Stack,
@@ -1332,43 +1333,7 @@ export default function Dashboard({ darkMode, setView }: Props) {
 
   return (
     <>
-      <GlobalStyles
-        styles={(theme) => ({
-          "*": {
-            scrollbarWidth: "thin",
-            scrollbarColor:
-              theme.palette.mode === "dark"
-                ? "#334155 transparent"
-                : "#CBD5E1 transparent",
-          },
-          "*::-webkit-scrollbar": {
-            width: "8px",
-            height: "8px",
-          },
-          "*::-webkit-scrollbar-track": {
-            background: "transparent",
-          },
-          "*::-webkit-scrollbar-thumb": {
-            backgroundColor:
-              theme.palette.mode === "dark" ? "#334155" : "#CBD5E1",
-            borderRadius: "10px",
-            border: "2px solid transparent",
-            backgroundClip: "padding-box",
-          },
-          "*::-webkit-scrollbar-thumb:hover": {
-            backgroundColor:
-              theme.palette.mode === "dark" ? "#475569" : "#94A3B8",
-          },
-          body: {
-            overflowX: "hidden",
-            backgroundColor: theme.palette.background.default,
-          },
-          "#root": {
-            minHeight: "100vh",
-            backgroundColor: theme.palette.background.default,
-          },
-        })}
-      />
+
 
       <Box
         sx={(theme) => ({
@@ -1379,32 +1344,7 @@ export default function Dashboard({ darkMode, setView }: Props) {
           color: theme.palette.text.primary,
         })}
       >
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: { xs: "flex-start", md: "center" },
-            justifyContent: "space-between",
-            flexDirection: { xs: "column", md: "row" },
-            gap: 2,
-            mb: 4,
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Avatar
-              sx={{
-                width: 56,
-                height: 56,
-                background: "linear-gradient(135deg,#1577CE,#C77B1C)",
-              }}
-            >
-              <AdminPanelSettings />
-            </Avatar>
-
-            <Box>
-              <Typography variant="h4" fontWeight={800}>
-                Panel 
-                SuperAdmin
-              </Typography>
+        <PageHeader title="Resumen general" description={<>
 
               <Typography variant="body2" color="text.secondary" mt={0.5}>
                 Resumen ejecutivo consolidado de MiTiendaEnLineaMx, Clic Menú y TAECONTA.
@@ -1414,10 +1354,8 @@ export default function Dashboard({ darkMode, setView }: Props) {
                 Periodo: {currentPeriod(currentYear, currentMonth)} · Última
                 sincronización: {consolidatedSnapshot?.synced_at || "Sin registro"}
               </Typography>
-            </Box>
-          </Box>
-
-          <Stack direction="row" spacing={1}>
+          </>} actions={
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             <Button
               variant="outlined"
               startIcon={<Refresh />}
@@ -1441,11 +1379,10 @@ export default function Dashboard({ darkMode, setView }: Props) {
             >
               {syncing ? "Sincronizando" : "Sincronizar"}
             </Button>
-          </Stack>
-        </Box>
+          </Stack>} />
 
         {error && (
-          <Alert severity="error" sx={{ mb: 3 }}>
+          <Alert severity="error" data-error tabIndex={-1} sx={{ mb: 3 }}>
             {error}
           </Alert>
         )}
@@ -1461,72 +1398,17 @@ export default function Dashboard({ darkMode, setView }: Props) {
         )}
 
         {loading ? (
-          <Card
-            sx={(theme) => ({
-              borderRadius: 4,
-              border: `1px solid ${theme.palette.divider}`,
-              bgcolor: theme.palette.background.paper,
-            })}
-          >
-            <CardContent>
-              <Stack direction="row" spacing={2} alignItems="center">
-                <CircularProgress size={24} />
-                <Typography>Cargando métricas locales...</Typography>
-              </Stack>
-            </CardContent>
-          </Card>
+          <Grid container spacing={2} role="status" aria-label="Cargando indicadores">
+            {metrics.map(item => <Grid item xs={12} sm={6} lg={3} key={item.title}>
+              <Skeleton variant="rounded" height={132}/>
+            </Grid>)}
+          </Grid>
         ) : (
           <>
-            <Grid container spacing={3}>
-              {metrics.map((item) => (
-                <Grid item xs={12} sm={6} md={3} key={item.title}>
-                  <Card
-                    sx={(theme) => ({
-                      height: "100%",
-                      backgroundColor: theme.palette.background.paper,
-                      border: `1px solid ${theme.palette.divider}`,
-                      borderRadius: 4,
-                      boxShadow: darkMode
-                        ? "0 16px 40px rgba(0,0,0,.35)"
-                        : "0 14px 35px rgba(15,23,42,.08)",
-                    })}
-                  >
-                    <CardContent>
-                      <Box
-                        sx={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          mb: 2,
-                        }}
-                      >
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          fontWeight={700}
-                        >
-                          {item.title}
-                        </Typography>
-
-                        <Avatar
-                          sx={(theme) => ({
-                            width: 38,
-                            height: 38,
-                            backgroundColor: theme.palette.action.hover,
-                            color: theme.palette.primary.main,
-                          })}
-                        >
-                          {item.icon}
-                        </Avatar>
-                      </Box>
-
-                      <Typography variant="h4" fontWeight={900}>
-                        {item.value}
-                      </Typography>
-                    </CardContent>
-                  </Card>
-                </Grid>
-              ))}
+            <Grid container spacing={2}>
+              {metrics.map(item => <Grid item xs={12} sm={6} lg={3} key={item.title}>
+                <MetricCard {...item}/>
+              </Grid>)}
             </Grid>
 
             <Card
@@ -1853,7 +1735,7 @@ export default function Dashboard({ darkMode, setView }: Props) {
                       </Avatar>
 
                       <Box>
-                        <Typography variant="h6" fontWeight={800}>
+                        <Typography variant="h6" id="workspace-alerts" tabIndex={-1}>
                           Alertas activas
                         </Typography>
                         <Typography variant="body2" color="text.secondary">

@@ -1,3 +1,4 @@
+import taecontaLogo from "../../../assets/images/Tae/TAECONTA-HORIZONTAL-600x227.webp";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Paper, Tabs, Tab, Box, Grid, TextField, FormControlLabel, Switch,
@@ -12,11 +13,11 @@ import { accountApi } from "../../../services/api";
 type SystemKey = "taeconta" | "telorecargo" | "mitiendaenlinea";
 type LoginType = "email" | "phone" | "username";
 
-// Map de logos en /public/logo/*
+// Identidad de respaldo para productos sin logo propio.
 const SYSTEM_LOGOS: Record<SystemKey, string> = {
-  mitiendaenlinea: "/logo/mitienda.png",
-  taeconta: "/logo/taeconta.png",
-  telorecargo: "/logo/telorecargo.png",
+  mitiendaenlinea: "/tae.png",
+  taeconta: taecontaLogo,
+  telorecargo: "/tae.png",
 };
 
 function CredentialPane({

@@ -1,3 +1,5 @@
+import { DeleteDialog } from "../ui/dialogs";
+import { useToast } from "../ui/feedback";
 import {
   type ChangeEvent,
   useCallback,
@@ -684,6 +686,7 @@ export default function TablaServices({
       [categorias],
     );
 
+  const toast = useToast();
   const mostrarNotificacion =
     useCallback(
       (
@@ -692,13 +695,14 @@ export default function TablaServices({
           | "success"
           | "error",
       ) => {
+        if (toast) { toast[severity](message); return; }
         setNotification({
           open: true,
           message,
           severity,
         });
       },
-      [],
+      [toast],
     );
 
   const cargarCategorias =
@@ -2843,27 +2847,9 @@ export default function TablaServices({
         </DialogActions>
       </Dialog>
 
-      <Dialog
-        open={dialogEliminar}
-        onClose={cerrarEliminar}
-        fullWidth
-        maxWidth="xs"
-      >
-        <DialogTitle>
-          Eliminar producto
-        </DialogTitle>
-
-        <DialogContent>
-          <Typography>
-            ¿Deseas eliminar el producto{" "}
-            <strong>
-              {servicioSeleccionado?.name}
-            </strong>
-            ?
-          </Typography>
-        </DialogContent>
-
-        <DialogActions>
+      <DeleteDialog open={dialogEliminar} title="Eliminar producto" size="sm"
+        busy={deleting} onClose={cerrarEliminar}
+        footer={<>
           <Button
             onClick={cerrarEliminar}
             disabled={deleting}
@@ -2888,8 +2874,15 @@ export default function TablaServices({
               "Eliminar"
             )}
           </Button>
-        </DialogActions>
-      </Dialog>
+        </>}>
+          <Typography>
+            ¿Deseas eliminar el producto{" "}
+            <strong>
+              {servicioSeleccionado?.name}
+            </strong>
+            ?
+          </Typography>
+        </DeleteDialog>
 
       <Dialog
         open={dialogCategorias}
@@ -3353,19 +3346,43 @@ export default function TablaServices({
         </DialogActions>
       </Dialog>
 
-      <Dialog
-        open={dialogEliminarCategoria}
-        onClose={
-          cerrarEliminarCategoria
-        }
-        fullWidth
-        maxWidth="sm"
-      >
-        <DialogTitle>
-          ¿Estás seguro de eliminar esta categoría?
-        </DialogTitle>
+      <DeleteDialog open={dialogEliminarCategoria} title="Eliminar categoría" size="md"
+        busy={deletingCategoria} onClose={cerrarEliminarCategoria}
+        footer={<>
+          <Button
+            onClick={
+              cerrarEliminarCategoria
+            }
+            disabled={
+              deletingCategoria ||
+              loadingVistaEliminacionCategoria
+            }
+          >
+            Cancelar
+          </Button>
 
-        <DialogContent>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={() =>
+              void eliminarCategoria()
+            }
+            disabled={
+              deletingCategoria ||
+              loadingVistaEliminacionCategoria ||
+              !vistaEliminacionCategoria
+            }
+          >
+            {deletingCategoria ? (
+              <CircularProgress
+                size={22}
+                color="inherit"
+              />
+            ) : (
+              "Sí, eliminar categoría"
+            )}
+          </Button>
+        </>}>
           {loadingVistaEliminacionCategoria ? (
             <Box
               display="flex"
@@ -3447,44 +3464,7 @@ export default function TablaServices({
               )}
             </Stack>
           )}
-        </DialogContent>
-
-        <DialogActions>
-          <Button
-            onClick={
-              cerrarEliminarCategoria
-            }
-            disabled={
-              deletingCategoria ||
-              loadingVistaEliminacionCategoria
-            }
-          >
-            Cancelar
-          </Button>
-
-          <Button
-            variant="contained"
-            color="error"
-            onClick={() =>
-              void eliminarCategoria()
-            }
-            disabled={
-              deletingCategoria ||
-              loadingVistaEliminacionCategoria ||
-              !vistaEliminacionCategoria
-            }
-          >
-            {deletingCategoria ? (
-              <CircularProgress
-                size={22}
-                color="inherit"
-              />
-            ) : (
-              "Sí, eliminar categoría"
-            )}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        </DeleteDialog>
 
       <Snackbar
         open={notification.open}

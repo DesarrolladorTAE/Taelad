@@ -1,3 +1,4 @@
+import taecontaLogo from "../../../../assets/images/Tae/TAECONTA-HORIZONTAL-600x227.webp";
 import {
   useEffect,
   useMemo,
@@ -114,53 +115,8 @@ function normalizeText(value: string): string {
     .trim();
 }
 
-function getDefaultSystemLogo(
-  systemName: string,
-): string | null {
-  const normalizedName =
-    normalizeText(systemName);
-
-  if (
-    normalizedName.includes("clicmenu")
-  ) {
-    return "/images/systems/clicmenu.png";
-  }
-
-  if (
-    normalizedName.includes("mitienda") ||
-    normalizedName.includes("mtelmx")
-  ) {
-    return "/images/systems/mitienda.png";
-  }
-
-  if (
-    normalizedName.includes("taeconta")
-  ) {
-    return "/images/systems/taeconta.png";
-  }
-
-  if (
-    normalizedName.includes("telorecargo")
-  ) {
-    return "/images/systems/telorecargo.png";
-  }
-
-  if (
-    normalizedName.includes("chatingbot")
-  ) {
-    return "/images/systems/chatingbot.png";
-  }
-
-  if (
-    normalizedName.includes(
-      "tecnologiasadministrativas",
-    ) ||
-    normalizedName.includes("elad")
-  ) {
-    return "/images/systems/elad.png";
-  }
-
-  return null;
+function getDefaultSystemLogo(systemName: string) {
+  return normalizeText(systemName).includes("taeconta") ? taecontaLogo : "/tae.png";
 }
 
 function getSystemInitials(

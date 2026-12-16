@@ -1,3 +1,4 @@
+import taecontaLogo from "../../../assets/images/Tae/TAECONTA-HORIZONTAL-600x227.webp";
 import {
   alpha,
   Box,
@@ -105,7 +106,7 @@ export default function TaecontaInicio({
           >
             <Box
               component="img"
-              src="/app/taeconta.png"
+              src={taecontaLogo}
               alt="TAECONTA"
               sx={{
                 width: "82%",

@@ -781,6 +781,7 @@ export default function AllRoutes() {
         // PANELES
         // =========================
 
+        { path:"admin", element:<Navigate to="/panel/sistemas" replace/> },
         {
           path:
             "panel/*",

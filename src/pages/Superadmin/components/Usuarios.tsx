@@ -1,3 +1,4 @@
+import { AppDrawer, TableRegion } from "./WorkspaceUI";
 import {
   useCallback,
   useEffect,
@@ -52,7 +53,8 @@ import SearchIcon from "@mui/icons-material/Search";
 import VpnKeyOutlinedIcon from "@mui/icons-material/VpnKeyOutlined";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 
-import Swal from "sweetalert2";
+import { useDialog } from "../ui/dialogs";
+import { useToast } from "../ui/feedback";
 
 import axiosClient from "../../../services/axiosClient";
 
@@ -417,6 +419,9 @@ function normalizeUsersResponse(
 }
 
 export default function Usuarios() {
+  const dialog=useDialog();
+  const toast=useToast()!;
+  const [savingUser,setSavingUser]=useState(false);
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const isMobile = useMediaQuery(
@@ -550,11 +555,7 @@ export default function Usuarios() {
       } catch (error) {
         console.error(error);
 
-        Swal.fire(
-          "Error",
-          getErrorMessage(error),
-          "error"
-        );
+        toast.error(getErrorMessage(error));
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -600,20 +601,12 @@ export default function Usuarios() {
     mode: "create" | "edit"
   ) => {
     if (!form.name.trim()) {
-      Swal.fire(
-        "Validación",
-        "El nombre es obligatorio.",
-        "warning"
-      );
+      toast.warning("El nombre es obligatorio.");
       return false;
     }
 
     if (!form.email.trim()) {
-      Swal.fire(
-        "Validación",
-        "El correo es obligatorio.",
-        "warning"
-      );
+      toast.warning("El correo es obligatorio.");
       return false;
     }
 
@@ -621,11 +614,7 @@ export default function Usuarios() {
       form.phone &&
       form.phone.length !== 10
     ) {
-      Swal.fire(
-        "Validación",
-        "El teléfono debe tener 10 dígitos.",
-        "warning"
-      );
+      toast.warning("El teléfono debe tener 10 dígitos.");
       return false;
     }
 
@@ -633,11 +622,7 @@ export default function Usuarios() {
       mode === "create" &&
       form.password.length < 8
     ) {
-      Swal.fire(
-        "Validación",
-        "La contraseña debe tener mínimo 8 caracteres.",
-        "warning"
-      );
+      toast.warning("La contraseña debe tener mínimo 8 caracteres.");
       return false;
     }
 
@@ -646,11 +631,7 @@ export default function Usuarios() {
       form.password.trim() !== "" &&
       form.password.length < 8
     ) {
-      Swal.fire(
-        "Validación",
-        "La nueva contraseña debe tener mínimo 8 caracteres.",
-        "warning"
-      );
+      toast.warning("La nueva contraseña debe tener mínimo 8 caracteres.");
       return false;
     }
 
@@ -662,6 +643,8 @@ export default function Usuarios() {
       return;
     }
 
+    if (savingUser) return;
+    setSavingUser(true);
     try {
       await createUser({
         name: form.name.trim(),
@@ -676,11 +659,7 @@ export default function Usuarios() {
         password: form.password,
       });
 
-      await Swal.fire(
-        "Usuario creado",
-        "El usuario se registró correctamente.",
-        "success"
-      );
+      toast.success("El usuario se registró correctamente.");
 
       setOpenCreate(false);
       resetForm();
@@ -693,12 +672,8 @@ export default function Usuarios() {
     } catch (error) {
       console.error(error);
 
-      Swal.fire(
-        "Error",
-        getErrorMessage(error),
-        "error"
-      );
-    }
+      toast.error(getErrorMessage(error));
+    } finally { setSavingUser(false); }
   };
   const openFiscalModal = (
     user: Usuario
@@ -743,6 +718,8 @@ export default function Usuarios() {
       return;
     }
 
+    if (savingUser) return;
+    setSavingUser(true);
     try {
       const payload: Record<
         string,
@@ -768,11 +745,7 @@ export default function Usuarios() {
         payload
       );
 
-      await Swal.fire(
-        "Usuario actualizado",
-        "Los cambios se guardaron correctamente.",
-        "success"
-      );
+      toast.success("Los cambios se guardaron correctamente.");
 
       setOpenEdit(false);
       resetForm();
@@ -780,12 +753,8 @@ export default function Usuarios() {
     } catch (error) {
       console.error(error);
 
-      Swal.fire(
-        "Error",
-        getErrorMessage(error),
-        "error"
-      );
-    }
+      toast.error(getErrorMessage(error));
+    } finally { setSavingUser(false); }
   };
 
   const openCodigoEspecialModal = (
@@ -842,20 +811,12 @@ export default function Usuarios() {
       }
 
       if (!codigo) {
-        await Swal.fire(
-          "Validación",
-          "Ingresa el código especial.",
-          "warning"
-        );
+        toast.warning("Ingresa el código especial.");
         return;
       }
 
       if (!/^[A-Z0-9]{1,12}$/.test(codigo)) {
-        await Swal.fire(
-          "Validación",
-          "El código debe contener únicamente letras y números, con máximo 12 caracteres.",
-          "warning"
-        );
+        toast.warning("El código debe contener únicamente letras y números, con máximo 12 caracteres.");
         return;
       }
 
@@ -897,22 +858,14 @@ export default function Usuarios() {
           INITIAL_CODIGO_ESPECIAL
         );
 
-        await Swal.fire(
-          "Código asignado",
-          response?.message ||
-            "El código especial se guardó correctamente.",
-          "success"
-        );
+        toast.success(response?.message ||
+            "El código especial se guardó correctamente.");
 
         await cargarUsuarios();
       } catch (error) {
         console.error(error);
 
-        await Swal.fire(
-          "Error",
-          getErrorMessage(error),
-          "error"
-        );
+        toast.error(getErrorMessage(error));
       } finally {
         setSavingCodigoEspecial(false);
       }
@@ -921,32 +874,18 @@ export default function Usuarios() {
   const handleDelete = async (
     user: Usuario
   ) => {
-    const result = await Swal.fire({
-      title: "¿Eliminar usuario?",
-      text: `${user.name} ${
-        user.apellidos || ""
-      } será eliminado.`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonText:
-        "Sí, eliminar",
-      cancelButtonText: "Cancelar",
-      confirmButtonColor:
-        theme.palette.error.main,
+    const result = await dialog.delete({
+      title:"Eliminar usuario",size:"sm",
+      description:[user.name,user.apellidos].filter(Boolean).join(" ")+" perderá su cuenta de usuario.",
     });
-
-    if (!result.isConfirmed) {
+    if (result!=="confirm") {
       return;
     }
 
     try {
       await deleteUser(user.id);
 
-      await Swal.fire(
-        "Usuario eliminado",
-        "El usuario se eliminó correctamente.",
-        "success"
-      );
+      toast.success("El usuario se eliminó correctamente.");
 
       if (
         usuarios.length === 1 &&
@@ -961,11 +900,7 @@ export default function Usuarios() {
     } catch (error) {
       console.error(error);
 
-      Swal.fire(
-        "Error",
-        getErrorMessage(error),
-        "error"
-      );
+      toast.error(getErrorMessage(error));
     }
   };
 
@@ -1686,15 +1621,7 @@ export default function Usuarios() {
           )}
         </Stack>
       ) : (
-        <TableContainer
-          component={Paper}
-          variant="outlined"
-          sx={{
-            width: "100%",
-            borderRadius: 3,
-            overflow: "hidden",
-          }}
-        >
+        <TableRegion label="Usuarios">
           <Table
             stickyHeader
             size="small"
@@ -1707,10 +1634,7 @@ export default function Usuarios() {
                   lg: 0.9,
                 },
                 py: 0.75,
-                fontSize: {
-                  md: 11.2,
-                  lg: 12.2,
-                },
+                fontSize: 13,
                 overflow: "hidden",
                 verticalAlign: "middle",
               },
@@ -2123,7 +2047,7 @@ export default function Usuarios() {
               )}
             </TableBody>
           </Table>
-        </TableContainer>
+        </TableRegion>
       )}
 
       {!loading && (
@@ -2375,13 +2299,12 @@ export default function Usuarios() {
         </DialogActions>
       </Dialog>
 
-      <Dialog
+      <AppDrawer label="Crear usuario"
         open={openCreate}
         onClose={() =>
-          setOpenCreate(false)
+          !savingUser && setOpenCreate(false)
         }
-        fullWidth
-        maxWidth="sm"
+
       >
         <DialogTitle>
           Crear usuario
@@ -2396,7 +2319,7 @@ export default function Usuarios() {
         <DialogActions>
           <Button
             onClick={() =>
-              setOpenCreate(false)
+              !savingUser && setOpenCreate(false)
             }
           >
             Cancelar
@@ -2404,20 +2327,19 @@ export default function Usuarios() {
 
           <Button
             variant="contained"
-            onClick={handleCreate}
+            disabled={savingUser} onClick={handleCreate}
           >
             Crear usuario
           </Button>
         </DialogActions>
-      </Dialog>
+      </AppDrawer>
 
-      <Dialog
+      <AppDrawer label="Editar usuario"
         open={openEdit}
         onClose={() =>
-          setOpenEdit(false)
+          !savingUser && setOpenEdit(false)
         }
-        fullWidth
-        maxWidth="sm"
+
       >
         <DialogTitle>
           Editar usuario
@@ -2432,7 +2354,7 @@ export default function Usuarios() {
         <DialogActions>
           <Button
             onClick={() =>
-              setOpenEdit(false)
+              !savingUser && setOpenEdit(false)
             }
           >
             Cancelar
@@ -2440,12 +2362,12 @@ export default function Usuarios() {
 
           <Button
             variant="contained"
-            onClick={handleUpdate}
+            disabled={savingUser} onClick={handleUpdate}
           >
             Guardar cambios
           </Button>
         </DialogActions>
-      </Dialog>
+      </AppDrawer>
     </Box>
   );
 }
