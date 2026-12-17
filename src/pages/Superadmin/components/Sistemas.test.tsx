@@ -27,8 +27,10 @@ it("oculta Sistemas y no consulta el listado sin view",()=>{
 it("admite sistemas sin logo y conserva los accesos de lectura",async()=>{
   const get = vi.spyOn(client,"get").mockResolvedValue(page);
   const go = show({...access,manage_permissions:false,permissions:{view:true,create:false,update:false,delete:false,restore:false}});
-  const table = await screen.findByRole("table");
-  expect(table.querySelector("img")).toBeNull();
+  const card = await screen.findByRole("article",{name:"Mi tienda"});
+  expect(card.querySelector("img")).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.queryByLabelText("Columnas y densidad")).toBeNull();
   expect(get).toHaveBeenCalledWith(base,expect.objectContaining({params:expect.objectContaining({page:1,per_page:30})}));
   for(const label of ["Permisos","Nuevo sistema","Editar Mi tienda","Eliminar Mi tienda"]) expect(screen.queryByRole("button",{name:label})).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Abrir Mi tienda"}));

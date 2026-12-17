@@ -116,6 +116,7 @@ const ROLE_OPTIONS = [
   { value: "1", label: "Usuario" },
   { value: "2", label: "Administrador" },
   { value: "3", label: "Superadministrador" },
+  { value: "4", label: "Desarrollo" },
 ];
 
 const INITIAL_FORM: FormState = {
@@ -154,6 +155,7 @@ function normalizeRoleValue(role: unknown): string {
   const value = String(role ?? "")
     .trim()
     .toLowerCase();
+  if (value === "4" || value === "desarrollo") return "4";
 
   if (
     value === "1" ||
@@ -185,6 +187,8 @@ function normalizeRoleValue(role: unknown): string {
 
 function getRoleName(role: unknown): string {
   switch (normalizeRoleValue(role)) {
+    case "4":
+      return "Desarrollo";
     case "1":
       return "Usuario";
     case "2":

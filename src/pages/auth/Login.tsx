@@ -111,7 +111,8 @@ export default function Login() {
   });
 
   const redirectByRole = (roleValue: number) => {
-    if (roleValue === 3) {
+    if (roleValue === 3 || roleValue === 4) {
+      localStorage.setItem("superadmin_view", "dashboard");
       navigate("/superadmin");
     } else if (roleValue === 2) {
       navigate("/admin");

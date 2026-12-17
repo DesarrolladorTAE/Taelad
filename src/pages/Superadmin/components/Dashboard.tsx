@@ -1,3 +1,6 @@
+import { useDevelopment } from "../../desarrollo/Access";
+import { authSession } from "../../../services/api";
+import Desarrollo from "../../desarrollo";
 import { useCallback, useEffect, useState } from "react";
 
 import { MetricCard, PageHeader } from "./WorkspaceUI";
@@ -676,6 +679,9 @@ function alertSeverity(
 }
 
 export default function Dashboard({ darkMode, setView }: Props) {
+  const access = useDevelopment();
+  const developer = Number(authSession.getSession()?.user?.role) === 4 && !access?.manage;
+  const [restricted, setRestricted] = useState(false);
   const navigate = useNavigate();
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -828,6 +834,11 @@ export default function Dashboard({ darkMode, setView }: Props) {
           }
         );
 
+        if (response.status === 403) {
+          setRestricted(true);
+          return;
+        }
+        setRestricted(false);
         const json = await response.json();
 
         if (!response.ok || !json?.success || !json?.data) {
@@ -898,6 +909,8 @@ export default function Dashboard({ darkMode, setView }: Props) {
 
     return () => window.clearInterval(intervalId);
   }, [fetchDashboard]);
+
+  if (developer && restricted) return <Desarrollo section="desarrollo" />;
 
   const consolidatedSnapshot = dashboard?.data?.consolidated ?? null;
   const mitiendaSnapshot = dashboard?.data?.systems?.mitienda ?? null;
@@ -1365,7 +1378,7 @@ export default function Dashboard({ darkMode, setView }: Props) {
               Recargar
             </Button>
 
-            <Button
+            {!developer && <Button
               variant="contained"
               startIcon={
                 syncing ? (
@@ -1378,7 +1391,7 @@ export default function Dashboard({ darkMode, setView }: Props) {
               disabled={loading || syncing}
             >
               {syncing ? "Sincronizando" : "Sincronizar"}
-            </Button>
+            </Button>}
           </Stack>} />
 
         {error && (

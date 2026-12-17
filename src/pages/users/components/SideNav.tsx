@@ -35,6 +35,12 @@ const navItems = [
 
 export default function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const canView = React.useContext(CatalogVisible);
+  const role = Number(authSession.getSession()?.user?.role);
+  const items = [...navItems];
+  if (role === 2) items.splice(1, 0, {
+    label: "Desarrollo", to: "/panel/desarrollo", icon: <DashboardIcon />, exact: true
+  });
+  if (canView) items.push({label:"Sistemas",to:"/panel/sistemas",icon:<DashboardIcon/>,exact:true});
   const navigate = useNavigate();
   const [user, setUser] = useState<{ name?: string; apellidos?: string } | null>(null);
 
@@ -112,7 +118,7 @@ export default function SideNav({ onNavigate }: { onNavigate?: () => void }) {
 
       {/* Navegación principal */}
       <List sx={{ flex: 1 }}>
-        {(canView ? [...navItems,{label:"Sistemas",to:"/panel/sistemas",icon:<DashboardIcon/>,exact:true}] : navItems).map((item) => (
+        {items.map((item) => (
           <ListItem key={item.to} disablePadding>
             <ListItemButton
               component={NavLink}

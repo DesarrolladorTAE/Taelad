@@ -7,6 +7,8 @@ import { Navigate } from "react-router-dom";
 import React from "react";
 import { Routes, Route } from "react-router-dom";
 import Shell from "./components/Shell";
+import Desarrollo from "../desarrollo";
+import { authSession } from "../../services/api";
 import Dashboard from "./components/Dashboard";
 import MiCuenta from "./components/MiCuenta";
 import DatosFiscales from "./components/DatosFiscales";
@@ -18,9 +20,13 @@ import SistemaDetalle from "./components/SistemaDetalle";
 
 export default function UsersApp() {
   const {access,accessError,refresh} = useSystemsAccess();
+  if (Number(authSession.getSession()?.user?.role) === 4) {
+    return <Navigate replace to="/superadmin" />;
+  }
   return (
     <CatalogVisible.Provider value={access?.permissions.view === true}>
     <Routes>
+      <Route path="/desarrollo" element={<Shell title="Desarrollo"><Desarrollo /></Shell>} />
       <Route path="/sistemas" element={
         accessError ? <Shell title="Panel"><Alert severity="error" action={<Button onClick={refresh}>Reintentar</Button>}>{accessError}</Alert></Shell> :
         !access ? <LinearProgress/> :

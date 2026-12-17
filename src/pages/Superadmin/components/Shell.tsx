@@ -1,3 +1,4 @@
+import { useDevelopment } from "../../desarrollo/Access";
 import { useSystemsAccess } from "../../../services/useSystemsAccess";
 import { Access } from "../../../services/systems";
 import { Alert, LinearProgress } from "@mui/material";
@@ -32,7 +33,8 @@ export default function Shell({children}:Props) {
   const canView = access?.permissions.view === true;
   const blocked = view === "sistemas" && !canView;
   const section = currentModule(blocked ? "dashboard" : view);
-  const results = matches(query,canView);
+  const residency = useDevelopment()?.mode;
+  const results = matches(query,canView,residency);
   useEffect(()=>{
     if (blocked && access) {
       setView("dashboard");
@@ -92,7 +94,7 @@ export default function Shell({children}:Props) {
     localStorage.setItem("darkMode",String(!dark));
     window.dispatchEvent(new Event("tae-theme"));
   }
-  const props = {dark,canView,view:blocked?"dashboard":view,go,search:()=>setSearch(true)};
+  const props = {dark,canView,residency,view:blocked?"dashboard":view,go,search:()=>setSearch(true)};
   const modeLabel = dark?"Activar modo claro":"Activar modo oscuro";
   return <Box sx={{display:"flex",height:"100dvh",bgcolor:"background.default",color:"text.primary"}}>
     {desktop ? <Box sx={{width,flexShrink:0,borderRight:1,borderColor:"divider",transition:"width 240ms",overflow:"hidden"}}>
@@ -109,7 +111,7 @@ export default function Shell({children}:Props) {
         }}><WorkspaceIcon icon={LuPanelLeft}  size={19}/></IconButton>
         <Box component="nav" aria-label="Ruta actual" sx={{flex:1,minWidth:0,display:"flex",flexWrap:"wrap",alignItems:"center",overflowWrap:"anywhere"}}>
           <Typography variant="body2" color="text.secondary" sx={{display:{xs:"none",md:"block"},mr:1.5}}>{section.group}　/</Typography>
-          <Typography variant="body2" fontWeight={600} sx={{minWidth:0,lineHeight:1.3}}>{section.label}{view!==section.id && " / "+view.replaceAll("-"," ")}</Typography>
+          <Typography variant="body2" fontWeight={600} sx={{minWidth:0,lineHeight:1.3}}>{view==="residencias"&&residency==="personal"?"Mi residencia":section.label}{view!==section.id && " / "+view.replaceAll("-"," ")}</Typography>
         </Box>
         <Button aria-label="Buscar módulos" onClick={()=>setSearch(true)} sx={{gap:2,px:{xs:1,sm:1.5},color:"text.secondary",minWidth:40,flexShrink:0,bgcolor:{sm:"background.default"}}}>
           <WorkspaceIcon icon={LuSearch}  size={18}/><Box component="span" sx={{display:{xs:"none",sm:"inline"}}}>Buscar　 Ctrl K</Box>

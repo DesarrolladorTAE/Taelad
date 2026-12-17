@@ -14,6 +14,7 @@ type Server = {page:number;per_page:number;total:number;search:string;
   change:(params:{page:number;per_page:number;search:string})=>void};
 type Props<T>={
   label:string;rows:T[];id:(row:T)=>string|number;columns:Column<T>[];
+  card?:(row:T,actions:ReactNode)=>ReactNode;
   server?:Server;debounce?:number;searchLabel?:string;filters?:ReactNode;advanced?:ReactNode;
   filtered?:boolean;filter?:(row:T)=>boolean;loading?:boolean;error?:string;refresh?:()=>void;
   actions?:(row:T)=>ReactNode;bulk?:(selection:T[])=>ReactNode;expand?:(row:T)=>ReactNode;
@@ -21,7 +22,7 @@ type Props<T>={
 };
 const sizes={Compacta:40,Estándar:52,Cómoda:64};
 export function DataTable<T>({label,rows,id,columns,server,debounce=300,searchLabel="Buscar",filters,advanced,
-  filter,filtered,loading,error,refresh,actions,bulk,expand,exportRows,emptyText}:Props<T>){
+  filter,filtered,loading,error,refresh,card,actions,bulk,expand,exportRows,emptyText}:Props<T>){
   const mobile=useMediaQuery(useTheme().breakpoints.down("sm"));
   const [local,setLocal]=useState({page:1,per_page:10,search:""});
   const {page,per_page,search}=server??local;
@@ -60,7 +61,7 @@ export function DataTable<T>({label,rows,id,columns,server,debounce=300,searchLa
       {filters}
       {advanced && <Button aria-expanded={details} onClick={()=>setDetails(!details)}>Filtros</Button>}
       {refresh && <AppIconButton aria-label="Actualizar" disabled={loading} onClick={refresh}><WorkspaceIcon icon={LuRefreshCw} size={18}/></AppIconButton>}
-      <AppIconButton aria-label="Columnas y densidad" onClick={e=>setAnchor(e.currentTarget)}><WorkspaceIcon icon={LuSettings2} size={18}/></AppIconButton>
+      {!card && <AppIconButton aria-label="Columnas y densidad" onClick={e=>setAnchor(e.currentTarget)}><WorkspaceIcon icon={LuSettings2} size={18}/></AppIconButton>}
       {exportRows && <Button disabled={!filteredRows.length} onClick={()=>exportRows(filteredRows)}>Exportar</Button>}
       {bulk && !!picked.length && bulk(picked)}
     </Stack>
@@ -82,7 +83,9 @@ export function DataTable<T>({label,rows,id,columns,server,debounce=300,searchLa
     </Menu>
     {loading?<TableSkeleton/>:error?<ErrorState title={error} action={refresh&&<Button onClick={refresh}>Reintentar</Button>}/>:
       !slice.length?(filtered||search?<NoResultsState description="Ajusta la búsqueda o los filtros."/>:<EmptyState description={emptyText}/>):<>
-      <TableContainer tabIndex={0} role="region" aria-label={label} sx={{maxHeight:"65dvh"}}>
+      {card ? <Box component="section" aria-label={label} sx={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(100%, 310px),1fr))",gap:2,px:2,pb:2}}>
+        {slice.map(row=><Fragment key={id(row)}>{card(row,actions?.(row))}</Fragment>)}
+      </Box> : <TableContainer tabIndex={0} role="region" aria-label={label} sx={{maxHeight:"65dvh"}}>
         <Table stickyHeader aria-label={label} sx={{
           "& tbody .MuiTableCell-root":{height:sizes[density],py:density==="Compacta" ? .25 : 1,overflowWrap:"anywhere"},
           ...(mobile && {"&,& tbody,& tr,& td":{display:"block",width:"100%"},"& thead":{display:"none"},
@@ -116,9 +119,9 @@ export function DataTable<T>({label,rows,id,columns,server,debounce=300,searchLa
             </Fragment>;
           })}</TableBody>
         </Table>
-      </TableContainer>
+      </TableContainer>}
       <TablePagination component="div" count={total} rowsPerPage={per_page} page={current-1}
-        rowsPerPageOptions={[10,30,50,100]} labelRowsPerPage="Filas" labelDisplayedRows={({from,to,count})=>from+"–"+to+" de "+count}
+        rowsPerPageOptions={[10,30,50,100]} labelRowsPerPage={card?"Tarjetas":"Filas"} labelDisplayedRows={({from,to,count})=>from+"–"+to+" de "+count}
         getItemAriaLabel={type=>type==="next"?"Página siguiente":"Página anterior"}
         onPageChange={(_,p)=>change({page:p+1,per_page,search})}
         onRowsPerPageChange={e=>change({page:1,per_page:Number(e.target.value),search})}/>

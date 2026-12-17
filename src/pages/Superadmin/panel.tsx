@@ -1,4 +1,6 @@
+import { DevelopmentProvider } from "../desarrollo/Access";
 import Shell from "./components/Shell";
+import Desarrollo from "../desarrollo";
 
 import Dashboard from "./components/Dashboard";
 import Usuarios from "./components/Usuarios";
@@ -24,9 +26,15 @@ import TaecontaSystemPage from "./taeconta-system/TaecontaSystemPage";
 
 export default function SuperAdminPanel() {
   return (
-    <Shell>
+    <DevelopmentProvider><Shell>
       {(darkMode, view, setView, access, refresh) => {
         switch (view) {
+          case "desarrollo":
+          case "residencias":
+          case "proyectos-residencia":
+          case "comparativa":
+          case "config-evaluaciones":
+            return <Desarrollo section={view} refreshSystems={refresh} />;
           /* =====================================================
              GENERAL
           ===================================================== */
@@ -34,6 +42,7 @@ export default function SuperAdminPanel() {
           case "dashboard":
             return (
               <Dashboard
+                setView={setView}
                 darkMode={darkMode}
               />
             );
@@ -200,6 +209,6 @@ export default function SuperAdminPanel() {
             );
         }
       }}
-    </Shell>
+    </Shell></DevelopmentProvider>
   );
 }

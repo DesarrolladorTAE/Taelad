@@ -16,16 +16,16 @@ function SystemIdentity({row}:{row:System}) {
   const logo = row.logo_url?.trim();
   const initials = row.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase();
   return <Stack direction="row" alignItems="center" gap={1.5}>
-    <Box sx={{width:40,height:40,flexShrink:0,display:"grid",placeItems:"center",
+    <Box sx={{width:54,height:54,flexShrink:0,display:"grid",placeItems:"center",
       bgcolor:logo&&!failed?"common.white":"action.selected",color:"primary.main",
       border:1,borderColor:"divider",borderRadius:2.5,fontSize:13,fontWeight:600}}>
       {logo&&!failed ?
-        <img src={logo} alt={"Logo de "+row.name} width={34} height={34} loading="lazy"
+        <img src={logo} alt={"Logo de "+row.name} width={46} height={46} loading="lazy"
           decoding="async" referrerPolicy="no-referrer" style={{objectFit:"contain"}} onError={()=>setFailed(true)}/> :
         <span aria-hidden>{initials}</span>}
     </Box>
     <Box minWidth={0}>
-      <Typography fontWeight={600}>{row.name}</Typography>
+      <Typography fontWeight={700} variant="subtitle1" lineHeight={1.25}>{row.name}</Typography>
       <Typography color="text.secondary" variant="caption">{row.slug}</Typography>
     </Box>
   </Stack>;
@@ -132,11 +132,25 @@ export default function Sistemas({access,refresh,setView}:Props) {
           onChange={e=>setQuery({...query,status:e.target.value,page:1})}>
           <MenuItem value="">Todos</MenuItem><MenuItem value="active">Activo</MenuItem><MenuItem value="inactive">Inactivo</MenuItem>
         </TextField>}
-        columns={[
-          {key:"name",label:"Sistema",render:row=><SystemIdentity key={row.logo_url} row={row}/>},
-          {key:"description",label:"Descripción",render:row=><Typography color="text.secondary">{row.description||"—"}</Typography>},
-          {key:"status",label:"Estado",render:row=><Chip size="small" label={row.status==="active"?"Activo":"Inactivo"} color={row.status==="active"?"success":"default"}/>},
-        ]}
+        columns={[]}
+        card={(row,actions)=>(
+          <Paper component="article" aria-label={row.name} variant="outlined" sx={{
+            minWidth:0,display:"flex",flexDirection:"column",gap:2,p:2.25,borderRadius:3,
+            overflowWrap:"anywhere",borderTop:"4px solid",
+            borderTopColor:row.primary_color && /^#[0-9a-f]{6}$/i.test(row.primary_color)?row.primary_color:"primary.main",
+            transition:"box-shadow .2s ease","&:hover, &:focus-within":{boxShadow:"0 5px 18px rgba(15,23,42,.10)"}
+          }}>
+            <Stack direction="row" gap={1} alignItems="flex-start" justifyContent="space-between" flexWrap="wrap">
+              <SystemIdentity key={row.logo_url} row={row}/>
+              <Chip size="small" variant="outlined" label={row.status==="active"?"Activo":"Inactivo"} color={row.status==="active"?"success":"default"}/>
+            </Stack>
+            <Typography variant="body2" color="text.secondary">{row.description||"Sin descripción"}</Typography>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1}
+              sx={{mt:"auto",pt:1.5,borderTop:1,borderColor:"divider"}}>
+              {actions}
+            </Stack>
+          </Paper>
+        )}
         actions={row=>{
           const target=destination(row);
           const action = (label:string, icon:typeof LuEye, run:()=>void, danger=false) => (
@@ -147,13 +161,14 @@ export default function Sistemas({access,refresh,setView}:Props) {
               <WorkspaceIcon icon={icon} size={17} aria-hidden/>
             </AppIconButton>
           );
-          if(query.trash) return rights.restore ? action("Restaurar",LuUndo2,()=>setAction({kind:"restore",row})) : "—";
-          return <Stack direction="row" gap={.5} alignItems="center" flexWrap="wrap">
-            {setView && target && action("Abrir",LuArrowUpRight,()=>open(target))}
-            {action("Ver detalle de",LuEye,()=>setAction({kind:"view",row}))}
+          if(query.trash) return rights.restore ? <Button aria-label={"Restaurar "+row.name} startIcon={<WorkspaceIcon icon={LuUndo2}/>} onClick={()=>setAction({kind:"restore",row})}>Restaurar</Button> : "En papelera";
+          return <>
+            <Button size="small" variant="outlined" aria-label={"Ver detalle de "+row.name} onClick={()=>setAction({kind:"view",row})}>Ver detalle</Button>
+            <Stack direction="row" gap={.5} alignItems="center" flexWrap="wrap">
+            {setView && target && <Button size="small" variant="contained" aria-label={"Abrir "+row.name} endIcon={<WorkspaceIcon icon={LuArrowUpRight} size={16}/>} onClick={()=>open(target)}>Abrir</Button>}
             {rights.update && action("Editar",LuPencil,()=>setAction({kind:"update",row}))}
             {rights.delete && action("Eliminar",LuTrash2,()=>setAction({kind:"delete",row}),true)}
-          </Stack>;
+          </Stack></>;
         }}/>
     </Paper>
     {action==="permissions" ? access.manage_permissions && <PermissionsDialog {...dialogs}/> :
